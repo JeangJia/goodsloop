@@ -83,4 +83,10 @@
         FOR UPDATE
     </select>
 
+    <select id="countByCategoryIdIncludeDeleted" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM share_item
+        WHERE category_id = #{categoryId}
+    </select>
+
 </mapper>

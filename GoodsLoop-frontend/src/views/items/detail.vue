@@ -234,7 +234,7 @@ onMounted(load)
 
           <div class="actions">
             <template v-if="isOwner">
-              <el-button :icon="Edit" @click="editVisible = true">编辑物品</el-button>
+              <el-button v-if="detail.status !== 2" :icon="Edit" @click="editVisible = true">编辑物品</el-button>
               <el-button v-if="detail.status !== 2 && detail.status !== 3" :icon="RefreshRight" @click="handleOffShelf">
                 下架
               </el-button>

@@ -12,6 +12,7 @@ public class MessageConstant {
     public static final String USERNAME_EXISTS = "用户名已存在";
     public static final String PASSWORD_NOT_MATCH = "两次输入的密码不一致";
     public static final String UNKNOWN_ERROR = "系统繁忙，请稍后重试";
+    public static final String DATA_REFERENCED = "数据已被其他记录引用，无法删除或修改";
     public static final String FORBIDDEN = "无权限访问该资源";
     public static final String UNAUTHORIZED = "未登录或登录已过期";
 

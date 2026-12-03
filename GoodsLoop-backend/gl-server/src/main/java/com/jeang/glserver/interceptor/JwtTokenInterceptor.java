@@ -4,6 +4,8 @@ import com.jeang.glcommon.constant.JwtClaimsConstant;
 import com.jeang.glcommon.context.BaseContext;
 import com.jeang.glcommon.properties.JwtProperties;
 import com.jeang.glcommon.utils.JwtUtil;
+import com.jeang.glpojo.entity.User;
+import com.jeang.glserver.mapper.UserMapper;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -26,6 +28,9 @@ public class JwtTokenInterceptor implements HandlerInterceptor {
     @Autowired
     private JwtProperties jwtProperties;
 
+    @Autowired
+    private UserMapper userMapper;
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         if (!(handler instanceof HandlerMethod)) {
@@ -45,9 +50,17 @@ public class JwtTokenInterceptor implements HandlerInterceptor {
         try {
             Claims claims = JwtUtil.parseJWT(jwtProperties.getSecretKey(), token);
             Long userId = Long.valueOf(claims.get(JwtClaimsConstant.USER_ID).toString());
-            Object role = claims.get(JwtClaimsConstant.ROLE);
+
+            // 每次请求校验账号当前状态，避免禁用后旧令牌继续访问；角色以数据库为准
+            User user = userMapper.selectById(userId);
+            if (user == null || user.getStatus() == null || user.getStatus() != 1) {
+                log.warn("账号 {} 不存在或已被禁用，拒绝访问 {}", userId, request.getRequestURI());
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                return false;
+            }
+
             BaseContext.setCurrentId(userId);
-            BaseContext.setCurrentRole(role == null ? null : role.toString());
+            BaseContext.setCurrentRole(user.getRole());
             return true;
         } catch (Exception ex) {
             log.warn("令牌校验失败：{}", ex.getMessage());

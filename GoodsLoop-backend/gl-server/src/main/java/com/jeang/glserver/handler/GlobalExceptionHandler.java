@@ -6,6 +6,7 @@ import com.jeang.glcommon.result.Result;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
@@ -88,6 +89,15 @@ public class GlobalExceptionHandler {
     public Result<String> handleDuplicateKey(DuplicateKeyException ex) {
         log.warn("唯一键冲突：{}", ex.getMessage());
         return Result.error(MessageConstant.USERNAME_EXISTS);
+    }
+
+    /**
+     * 外键等数据完整性约束冲突
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public Result<String> handleDataIntegrity(DataIntegrityViolationException ex) {
+        log.warn("数据完整性约束冲突：{}", ex.getMessage());
+        return Result.error(MessageConstant.DATA_REFERENCED);
     }
 
     /**

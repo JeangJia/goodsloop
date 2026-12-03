@@ -40,9 +40,10 @@ public class StatServiceImpl implements StatService {
         long abnormal = overview.getAbnormalCount() == null ? 0L : overview.getAbnormalCount();
         double rate = 0.0;
         if (returned > 0) {
-            rate = BigDecimal.valueOf(abnormal * 100.0 / returned)
+            // 一条借用记录可能存在多条异常，占比展示上限按 100% 处理
+            rate = Math.min(100.0, BigDecimal.valueOf(abnormal * 100.0 / returned)
                     .setScale(1, RoundingMode.HALF_UP)
-                    .doubleValue();
+                    .doubleValue());
         }
         overview.setAbnormalRate(rate);
         return overview;

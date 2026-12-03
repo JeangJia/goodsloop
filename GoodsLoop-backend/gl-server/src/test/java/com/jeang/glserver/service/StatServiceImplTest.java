@@ -45,6 +45,17 @@ class StatServiceImplTest {
     }
 
     @Test
+    @DisplayName("边界：多条异常记录导致占比超过 100% 时按 100% 展示")
+    void overviewCapsAbnormalRate() {
+        StatOverviewVO overview = new StatOverviewVO();
+        overview.setReturnedCount(2L);
+        overview.setAbnormalCount(5L);
+        when(statMapper.selectOverview()).thenReturn(overview);
+
+        assertEquals(100.0, statService.overview().getAbnormalRate());
+    }
+
+    @Test
     @DisplayName("边界：没有已归还记录时异常率为 0")
     void overviewZeroReturned() {
         StatOverviewVO overview = new StatOverviewVO();

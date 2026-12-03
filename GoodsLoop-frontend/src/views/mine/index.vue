@@ -334,7 +334,7 @@ onMounted(async () => {
             </div>
           </div>
           <div class="row-actions">
-            <el-button size="small" :icon="Edit" @click="openEdit(item)">编辑</el-button>
+            <el-button v-if="item.status !== 2" size="small" :icon="Edit" @click="openEdit(item)">编辑</el-button>
             <el-button
               v-if="item.status !== 2 && item.status !== 3"
               size="small"

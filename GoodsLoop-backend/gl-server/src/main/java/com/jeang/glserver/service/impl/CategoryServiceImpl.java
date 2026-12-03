@@ -6,7 +6,6 @@ import com.jeang.glcommon.exception.BaseException;
 import com.jeang.glcommon.exception.DeletionNotAllowedException;
 import com.jeang.glpojo.dto.CategoryDTO;
 import com.jeang.glpojo.entity.ItemCategory;
-import com.jeang.glpojo.entity.ShareItem;
 import com.jeang.glserver.mapper.ItemCategoryMapper;
 import com.jeang.glserver.mapper.ShareItemMapper;
 import com.jeang.glserver.service.CategoryService;
@@ -86,8 +85,8 @@ public class CategoryServiceImpl implements CategoryService {
         if (category == null) {
             throw new BaseException("分类不存在");
         }
-        Long itemCount = shareItemMapper.selectCount(Wrappers.<ShareItem>lambdaQuery()
-                .eq(ShareItem::getCategoryId, id));
+        // 外键引用包含已逻辑删除的物品，因此这里必须统计全部行，避免触发数据库约束异常
+        Long itemCount = shareItemMapper.countByCategoryIdIncludeDeleted(id);
         if (itemCount != null && itemCount > 0) {
             throw new DeletionNotAllowedException("该分类下存在物品，无法删除");
         }
@@ -100,7 +99,7 @@ public class CategoryServiceImpl implements CategoryService {
                 .eq(ItemCategory::getName, name)
                 .ne(excludeId != null, ItemCategory::getId, excludeId));
         if (count != null && count > 0) {
-            throw new BaseException(MessageConstant.PARAM_ERROR + "：分类名称已存在");
+            throw new BaseException("分类名称已存在");
         }
     }
 }

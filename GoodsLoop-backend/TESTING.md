@@ -9,14 +9,15 @@ cd GoodsLoop-backend
 mvn test
 ```
 
-当前结果：**7 个测试类、30 个测试方法全部通过**（Failures: 0, Errors: 0）。
+当前结果：**8 个测试类、33 个测试方法全部通过**（Failures: 0, Errors: 0）。
 
 | 测试类 | 数量 | 覆盖点 |
 | --- | --- | --- |
 | `BorrowStatusTest` | 4 | 预约/借用状态机合法与非法流转、未知状态编码边界 |
 | `BorrowServiceImplTest` | 11 | 时间段合法性、预约自己物品、时段冲突、预约成功、重复借出、借出同事务更新、物品更新失败回滚、取消已借出记录、非物主归还、归还成功 |
 | `ItemServiceImplTest` | 4 | 有有效预约禁止删除、无占用允许逻辑删除、驳回必填理由、非待审核不可重复审核 |
-| `StatServiceImplTest` | 4 | 异常率计算、无归还记录除零、趋势补全六个月、TOP 数量上限 |
+| `CategoryServiceImplTest` | 2 | 分类下存在逻辑删除物品时禁止删除、无物品时允许删除 |
+| `StatServiceImplTest` | 5 | 异常率计算、异常率上限、无归还记录除零、趋势补全六个月、TOP 数量上限 |
 | `JwtUtilTest` | 3 | 令牌签发解析、过期令牌、错误秘钥 |
 | `DigestUtilTest` | 2 | 密码摘要与初始化数据一致、不同密码摘要不同 |
 | `PageUtilTest` | 2 | 非法页码回退、分页大小上限 100 |

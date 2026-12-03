@@ -29,4 +29,9 @@ public interface ShareItemMapper extends BaseMapper<ShareItem> {
      * 锁定物品行，用于预约并发控制
      */
     ShareItem selectByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * 统计分类下的物品数量（包含逻辑删除的记录，用于外键删除保护）
+     */
+    Long countByCategoryIdIncludeDeleted(@Param("categoryId") Long categoryId);
 }

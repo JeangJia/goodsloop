@@ -184,4 +184,4 @@ INSERT INTO `abnormal_record` (`id`, `borrow_id`, `item_id`, `user_id`, `type`, 
 
 SET FOREIGN_KEY_CHECKS = 1;
 
--- 校验：5 张业务表，share_item / borrow_record / abnormal_record 共 9 个外键关联
+-- 校验：5 张业务表，share_item / borrow_record / abnormal_record 共 8 个外键关联

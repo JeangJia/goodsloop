@@ -22,7 +22,7 @@
 
 - 后端：Spring Boot 3.3.5、Java 21、Maven 多模块、MyBatis-Plus 3.5.7、Druid、JWT 0.12.6、Knife4j 4.5.0、MySQL 8
 - 前端：Vue 3.5、TypeScript、Vite 8、Element Plus、Pinia、Vue Router、Axios、ECharts
-- 数据库：`goodsloop`（5 张业务表、9 个外键关联、初始化数据）
+- 数据库：`goodsloop`（5 张业务表、8 个外键关联、初始化数据）
 
 ## 目录
 

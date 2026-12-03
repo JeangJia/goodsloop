@@ -68,6 +68,15 @@ public class JwtTokenInterceptor implements HandlerInterceptor {
                 return false;
             }
 
+            Object versionClaim = claims.get(JwtClaimsConstant.TOKEN_VERSION);
+            long tokenVersion = versionClaim == null ? 0L : Long.parseLong(versionClaim.toString());
+            int currentVersion = user.getTokenVersion() == null ? 0 : user.getTokenVersion();
+            if (tokenVersion != currentVersion) {
+                log.warn("账号 {} 令牌版本已失效，请重新登录", userId);
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                return false;
+            }
+
             BaseContext.setCurrentId(userId);
             BaseContext.setCurrentRole(user.getRole());
             return true;

@@ -90,6 +90,10 @@ public class ItemServiceImpl implements ItemService {
             throw new ItemNotAvailableException(MessageConstant.ITEM_NOT_AVAILABLE);
         }
         fillDetailDesc(detail);
+        // 非物主、非管理员仅展示脱敏手机号，避免联系方式泄露
+        if (!admin && !owner) {
+            detail.setOwnerPhone(maskPhone(detail.getOwnerPhone()));
+        }
         detail.setOccupiedSlots(occupiedSlots(id));
         return detail;
     }
@@ -256,5 +260,12 @@ public class ItemServiceImpl implements ItemService {
     private void fillDetailDesc(ItemDetailVO vo) {
         vo.setConditionDesc(CONDITION_DESC.getOrDefault(vo.getConditionLevel(), "未知"));
         vo.setStatusDesc(ItemStatus.descOf(vo.getStatus()));
+    }
+
+    private String maskPhone(String phone) {
+        if (!StringUtils.hasText(phone) || phone.length() < 7) {
+            return phone;
+        }
+        return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
     }
 }

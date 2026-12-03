@@ -28,12 +28,28 @@ type TabKey = 'borrow' | 'owner' | 'items' | 'abnormal'
 const route = useRoute()
 const router = useRouter()
 
+const PAGE_SIZE = 8
+
 const activeTab = ref<TabKey>('borrow')
 const borrows = ref<BorrowRecord[]>([])
 const ownerBorrows = ref<BorrowRecord[]>([])
 const myItems = ref<ItemVO[]>([])
 const abnormals = ref<AbnormalRecord[]>([])
 const loading = ref(false)
+
+const borrowPage = ref(1)
+const borrowTotal = ref(0)
+const ownerPage = ref(1)
+const ownerTotal = ref(0)
+const itemPage = ref(1)
+const itemTotal = ref(0)
+const abnormalPage = ref(1)
+const abnormalTotal = ref(0)
+
+const ongoingCount = ref(0)
+const pendingCount = ref(0)
+const returnedCount = ref(0)
+const abnormalCount = ref(0)
 
 const createVisible = ref(false)
 const editVisible = ref(false)
@@ -43,41 +59,83 @@ const abnormalBorrowId = ref(0)
 const abnormalTitle = ref('')
 
 const tabs = computed(() => [
-  { key: 'borrow' as const, label: '我的借用', count: borrows.value.length },
-  { key: 'owner' as const, label: '我出借的', count: ownerBorrows.value.length },
-  { key: 'items' as const, label: '我发布的', count: myItems.value.length },
-  { key: 'abnormal' as const, label: '异常记录', count: abnormals.value.length },
+  { key: 'borrow' as const, label: '我的借用', count: borrowTotal.value },
+  { key: 'owner' as const, label: '我出借的', count: ownerTotal.value },
+  { key: 'items' as const, label: '我发布的', count: itemTotal.value },
+  { key: 'abnormal' as const, label: '异常记录', count: abnormalTotal.value },
 ])
 
-const ongoingCount = computed(() => borrows.value.filter((item) => item.status === 1).length)
-const pendingCount = computed(() => borrows.value.filter((item) => item.status === 0).length)
-const returnedCount = computed(() => borrows.value.filter((item) => item.status === 2).length)
-const abnormalCount = computed(() => abnormals.value.length)
-
 async function loadBorrows() {
-  const result = await pageMyBorrowsApi({ page: 1, pageSize: 50 })
+  const result = await pageMyBorrowsApi({ page: borrowPage.value, pageSize: PAGE_SIZE })
   borrows.value = result.records
+  borrowTotal.value = result.total
 }
 
 async function loadOwnerBorrows() {
-  const result = await pageOwnerBorrowsApi({ page: 1, pageSize: 50 })
+  const result = await pageOwnerBorrowsApi({ page: ownerPage.value, pageSize: PAGE_SIZE })
   ownerBorrows.value = result.records
+  ownerTotal.value = result.total
 }
 
 async function loadItems() {
-  const result = await pageMyItemsApi({ page: 1, pageSize: 50 })
+  const result = await pageMyItemsApi({ page: itemPage.value, pageSize: PAGE_SIZE })
   myItems.value = result.records
+  itemTotal.value = result.total
 }
 
 async function loadAbnormals() {
-  const result = await pageMyAbnormalApi({ page: 1, pageSize: 50 })
+  const result = await pageMyAbnormalApi({ page: abnormalPage.value, pageSize: PAGE_SIZE })
   abnormals.value = result.records
+  abnormalTotal.value = result.total
+}
+
+async function loadBorrowStats() {
+  const [ongoing, pending, returned, abnormal] = await Promise.all([
+    pageMyBorrowsApi({ page: 1, pageSize: 1, status: 1 }),
+    pageMyBorrowsApi({ page: 1, pageSize: 1, status: 0 }),
+    pageMyBorrowsApi({ page: 1, pageSize: 1, status: 2 }),
+    pageMyAbnormalApi({ page: 1, pageSize: 1 }),
+  ])
+  ongoingCount.value = ongoing.total
+  pendingCount.value = pending.total
+  returnedCount.value = returned.total
+  abnormalCount.value = abnormal.total
+}
+
+function changeBorrowPage(page: number) {
+  borrowPage.value = page
+  loadBorrows()
+}
+
+function changeOwnerPage(page: number) {
+  ownerPage.value = page
+  loadOwnerBorrows()
+}
+
+function changeItemPage(page: number) {
+  itemPage.value = page
+  loadItems()
+}
+
+function changeAbnormalPage(page: number) {
+  abnormalPage.value = page
+  loadAbnormals()
 }
 
 async function reloadAll() {
   loading.value = true
   try {
-    await Promise.all([loadBorrows(), loadOwnerBorrows(), loadItems(), loadAbnormals()])
+    borrowPage.value = 1
+    ownerPage.value = 1
+    itemPage.value = 1
+    abnormalPage.value = 1
+    await Promise.all([
+      loadBorrows(),
+      loadOwnerBorrows(),
+      loadItems(),
+      loadAbnormals(),
+      loadBorrowStats(),
+    ])
   } finally {
     loading.value = false
   }
@@ -272,6 +330,16 @@ onMounted(async () => {
         >
           <el-button type="primary" @click="router.push('/items')">去逛逛</el-button>
         </EmptyState>
+        <div v-if="borrowTotal > PAGE_SIZE" class="list-pager">
+          <el-pagination
+            background
+            layout="prev, pager, next"
+            :total="borrowTotal"
+            :page-size="PAGE_SIZE"
+            :current-page="borrowPage"
+            @current-change="changeBorrowPage"
+          />
+        </div>
       </section>
 
       <section v-else-if="activeTab === 'owner'" class="list">
@@ -313,6 +381,16 @@ onMounted(async () => {
           title="暂无出借请求"
           description="当其他同学预约你的物品后，会在这里显示并等待你确认。"
         />
+        <div v-if="ownerTotal > PAGE_SIZE" class="list-pager">
+          <el-pagination
+            background
+            layout="prev, pager, next"
+            :total="ownerTotal"
+            :page-size="PAGE_SIZE"
+            :current-page="ownerPage"
+            @current-change="changeOwnerPage"
+          />
+        </div>
       </section>
 
       <section v-else-if="activeTab === 'items'" class="item-list">
@@ -355,6 +433,16 @@ onMounted(async () => {
         >
           <el-button type="primary" @click="createVisible = true">发布第一件闲置</el-button>
         </EmptyState>
+        <div v-if="itemTotal > PAGE_SIZE" class="list-pager">
+          <el-pagination
+            background
+            layout="prev, pager, next"
+            :total="itemTotal"
+            :page-size="PAGE_SIZE"
+            :current-page="itemPage"
+            @current-change="changeItemPage"
+          />
+        </div>
       </section>
 
       <section v-else class="list">
@@ -379,6 +467,16 @@ onMounted(async () => {
           title="没有异常记录"
           description="借用过程中如遇损坏、丢失或逾期，可在记录中登记异常。"
         />
+        <div v-if="abnormalTotal > PAGE_SIZE" class="list-pager">
+          <el-pagination
+            background
+            layout="prev, pager, next"
+            :total="abnormalTotal"
+            :page-size="PAGE_SIZE"
+            :current-page="abnormalPage"
+            @current-change="changeAbnormalPage"
+          />
+        </div>
       </section>
     </template>
 
@@ -479,6 +577,12 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.list-pager {
+  display: flex;
+  justify-content: center;
+  margin-top: 6px;
 }
 
 .record {

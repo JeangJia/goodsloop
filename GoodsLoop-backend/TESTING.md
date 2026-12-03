@@ -54,3 +54,4 @@ mvn test
 | TC-23 | 异常 | 学生令牌访问管理端 | 学生 token 调用 `GET /admin/user/page` | HTTP 403 | 手工 |
 | TC-24 | 正常 | 退出登录后旧令牌失效 | 调用 `/user/auth/logout` 后继续使用原 token | HTTP 401 | 手工 |
 | TC-25 | 异常 | 管理员令牌访问用户端 | 管理员 token 调用 `GET /user/item/page` | HTTP 403 | 手工 |
+| TC-26 | 正常 | 重置密码后历史令牌失效 | 管理员重置用户密码后继续使用用户原 token | HTTP 401，重新登录后正常 | 手工 |

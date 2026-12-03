@@ -48,6 +48,11 @@ public class User implements Serializable {
      */
     private Integer status;
 
+    /**
+     * 令牌版本：重置密码或禁用账号时递增，使历史令牌失效
+     */
+    private Integer tokenVersion;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

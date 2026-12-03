@@ -175,6 +175,10 @@ public class UserServiceImpl implements UserService {
                 .status(status)
                 .updateTime(LocalDateTime.now())
                 .build();
+        // 禁用账号时提升令牌版本，确保已签发的令牌立即失效
+        if (status == 0) {
+            update.setTokenVersion(currentTokenVersion(user) + 1);
+        }
         userMapper.updateById(update);
         log.info("管理员 {} 将用户 {} 状态修改为 {}", BaseContext.getCurrentId(), id, status);
     }
@@ -189,6 +193,7 @@ public class UserServiceImpl implements UserService {
         User update = User.builder()
                 .id(id)
                 .password(DigestUtil.md5(DEFAULT_PASSWORD))
+                .tokenVersion(currentTokenVersion(user) + 1)
                 .updateTime(LocalDateTime.now())
                 .build();
         userMapper.updateById(update);
@@ -228,9 +233,14 @@ public class UserServiceImpl implements UserService {
         User update = User.builder()
                 .id(userId)
                 .password(DigestUtil.md5(passwordDTO.getNewPassword()))
+                .tokenVersion(currentTokenVersion(user) + 1)
                 .updateTime(LocalDateTime.now())
                 .build();
         userMapper.updateById(update);
+    }
+
+    private int currentTokenVersion(User user) {
+        return user.getTokenVersion() == null ? 0 : user.getTokenVersion();
     }
 
     private LoginVO buildLoginVO(User user) {
@@ -238,6 +248,7 @@ public class UserServiceImpl implements UserService {
         claims.put(JwtClaimsConstant.USER_ID, user.getId());
         claims.put(JwtClaimsConstant.USERNAME, user.getUsername());
         claims.put(JwtClaimsConstant.ROLE, user.getRole());
+        claims.put(JwtClaimsConstant.TOKEN_VERSION, currentTokenVersion(user));
         String token = JwtUtil.createJWT(jwtProperties.getSecretKey(), jwtProperties.getTtl(), claims);
 
         return LoginVO.builder()

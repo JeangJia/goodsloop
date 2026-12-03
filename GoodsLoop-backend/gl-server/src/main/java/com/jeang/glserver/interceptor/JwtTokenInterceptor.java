@@ -6,6 +6,7 @@ import com.jeang.glcommon.properties.JwtProperties;
 import com.jeang.glcommon.utils.JwtUtil;
 import com.jeang.glpojo.entity.User;
 import com.jeang.glserver.mapper.UserMapper;
+import com.jeang.glserver.security.TokenBlacklist;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,6 +32,9 @@ public class JwtTokenInterceptor implements HandlerInterceptor {
     @Autowired
     private UserMapper userMapper;
 
+    @Autowired
+    private TokenBlacklist tokenBlacklist;
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         if (!(handler instanceof HandlerMethod)) {
@@ -45,6 +49,11 @@ public class JwtTokenInterceptor implements HandlerInterceptor {
         }
         if (token.startsWith(BEARER_PREFIX)) {
             token = token.substring(BEARER_PREFIX.length());
+        }
+        if (tokenBlacklist.isRevoked(token)) {
+            log.warn("令牌已退出登录，拒绝访问 {}", request.getRequestURI());
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            return false;
         }
 
         try {

@@ -4,6 +4,7 @@ import com.jeang.glcommon.json.JacksonObjectMapper;
 import com.jeang.glcommon.properties.UploadProperties;
 import com.jeang.glserver.interceptor.AdminRoleInterceptor;
 import com.jeang.glserver.interceptor.JwtTokenInterceptor;
+import com.jeang.glserver.interceptor.StudentRoleInterceptor;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +32,9 @@ public class WebMvcConfiguration implements WebMvcConfigurer {
     private JwtTokenInterceptor jwtTokenInterceptor;
 
     @Autowired
+    private StudentRoleInterceptor studentRoleInterceptor;
+
+    @Autowired
     private AdminRoleInterceptor adminRoleInterceptor;
 
     @Autowired
@@ -45,6 +49,10 @@ public class WebMvcConfiguration implements WebMvcConfigurer {
         registry.addInterceptor(jwtTokenInterceptor)
                 .addPathPatterns("/user/**", "/admin/**")
                 .excludePathPatterns("/user/auth/login", "/user/auth/register", "/admin/auth/login");
+
+        registry.addInterceptor(studentRoleInterceptor)
+                .addPathPatterns("/user/**")
+                .excludePathPatterns("/user/auth/login", "/user/auth/register");
 
         registry.addInterceptor(adminRoleInterceptor)
                 .addPathPatterns("/admin/**")

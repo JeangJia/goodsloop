@@ -87,8 +87,15 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(DuplicateKeyException.class)
     public Result<String> handleDuplicateKey(DuplicateKeyException ex) {
-        log.warn("唯一键冲突：{}", ex.getMessage());
-        return Result.error(MessageConstant.USERNAME_EXISTS);
+        String message = ex.getMessage() == null ? "" : ex.getMessage();
+        log.warn("唯一键冲突：{}", message);
+        if (message.contains("uk_username")) {
+            return Result.error(MessageConstant.USERNAME_EXISTS);
+        }
+        if (message.contains("uk_name")) {
+            return Result.error("分类名称已存在");
+        }
+        return Result.error("数据已存在，请勿重复提交");
     }
 
     /**

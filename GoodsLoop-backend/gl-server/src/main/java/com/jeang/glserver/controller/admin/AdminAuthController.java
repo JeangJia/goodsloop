@@ -4,9 +4,11 @@ import com.jeang.glcommon.result.Result;
 import com.jeang.glpojo.dto.LoginDTO;
 import com.jeang.glpojo.vo.LoginVO;
 import com.jeang.glpojo.vo.UserVO;
+import com.jeang.glserver.service.AuthTokenService;
 import com.jeang.glserver.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +30,9 @@ public class AdminAuthController {
     @Autowired
     private UserService userService;
 
+    @Autowired
+    private AuthTokenService authTokenService;
+
     @PostMapping("/login")
     @Operation(summary = "管理员登录")
     public Result<LoginVO> login(@RequestBody @Valid LoginDTO loginDTO) {
@@ -43,7 +48,8 @@ public class AdminAuthController {
 
     @PostMapping("/logout")
     @Operation(summary = "管理员退出")
-    public Result<String> logout() {
+    public Result<String> logout(HttpServletRequest request) {
+        authTokenService.revokeCurrentToken(request);
         return Result.success();
     }
 }

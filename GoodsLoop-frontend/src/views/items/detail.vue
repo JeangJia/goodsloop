@@ -28,7 +28,9 @@ const remark = ref('')
 
 const isOwner = computed(() => detail.value?.ownerId === userStore.profile?.id)
 const statusMeta = computed(() => itemStatusMeta(detail.value?.status))
-const canReserve = computed(() => detail.value?.status === 1 && !isOwner.value)
+const canReserve = computed(
+  () => (detail.value?.status === 1 || detail.value?.status === 2) && !isOwner.value,
+)
 const showImage = computed(() => Boolean(detail.value?.coverImage) && !imageError.value)
 const shortcuts = [
   {
@@ -242,9 +244,15 @@ onMounted(load)
             </template>
             <template v-else>
               <el-button type="primary" size="large" :icon="ShoppingCart" :disabled="!canReserve" @click="openReserve">
-                {{ canReserve ? '预约借用' : detail.status === 2 ? '物品借出中' : '暂不可预约' }}
+                {{ canReserve ? (detail.status === 2 ? '预约未来时段' : '预约借用') : '暂不可预约' }}
               </el-button>
-              <span class="action-tip">提交预约后由物主确认借出，逾期将自动记录异常。</span>
+              <span class="action-tip">
+                {{
+                  detail.status === 2
+                    ? '物品当前借出中，可预约归还后的空闲时段。'
+                    : '提交预约后由物主确认借出，逾期将自动记录异常。'
+                }}
+              </span>
             </template>
           </div>
         </section>

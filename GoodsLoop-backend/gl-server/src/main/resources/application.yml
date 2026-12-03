@@ -58,7 +58,7 @@ knife4j:
 gl:
   jwt:
     # 设置jwt签名加密时使用的秘钥
-    secret-key: goodsloop
+    secret-key: ${GL_JWT_SECRET:goodsloop}
     # 设置jwt过期时间（毫秒，默认24小时）
     ttl: 86400000
     # 设置前端传递过来的令牌名称

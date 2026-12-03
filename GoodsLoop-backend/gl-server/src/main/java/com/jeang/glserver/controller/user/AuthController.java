@@ -7,8 +7,10 @@ import com.jeang.glpojo.dto.RegisterDTO;
 import com.jeang.glpojo.dto.UserProfileDTO;
 import com.jeang.glpojo.vo.LoginVO;
 import com.jeang.glpojo.vo.UserVO;
+import com.jeang.glserver.service.AuthTokenService;
 import com.jeang.glserver.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +34,9 @@ public class AuthController {
     @Autowired
     private UserService userService;
 
+    @Autowired
+    private AuthTokenService authTokenService;
+
     @PostMapping("/login")
     @Operation(summary = "登录")
     public Result<LoginVO> login(@RequestBody @Valid LoginDTO loginDTO) {
@@ -54,7 +59,8 @@ public class AuthController {
 
     @PostMapping("/logout")
     @Operation(summary = "退出登录")
-    public Result<String> logout() {
+    public Result<String> logout(HttpServletRequest request) {
+        authTokenService.revokeCurrentToken(request);
         return Result.success();
     }
 

@@ -1,0 +1,83 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import type { RouteRecordRaw } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { useUserStore } from '@/stores/user'
+
+const routes: RouteRecordRaw[] = [
+  {
+    path: '/login',
+    name: 'Login',
+    component: () => import('@/views/login/index.vue'),
+    meta: { public: true, title: '登录' },
+  },
+  {
+    path: '/',
+    component: () => import('@/layout/index.vue'),
+    redirect: '/items',
+    children: [
+      {
+        path: 'items',
+        name: 'Items',
+        component: () => import('@/views/items/index.vue'),
+        meta: { title: '物品广场' },
+      },
+      {
+        path: 'items/:id',
+        name: 'ItemDetail',
+        component: () => import('@/views/items/detail.vue'),
+        meta: { title: '物品详情' },
+      },
+      {
+        path: 'mine',
+        name: 'Mine',
+        component: () => import('@/views/mine/index.vue'),
+        meta: { title: '我的共享' },
+      },
+    ],
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: '/items',
+  },
+]
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes,
+  scrollBehavior: () => ({ top: 0 }),
+})
+
+router.beforeEach(async (to) => {
+  document.title = to.meta.title ? `${to.meta.title} · GoodsLoop` : 'GoodsLoop 校园共享'
+  const userStore = useUserStore()
+
+  if (to.meta.public) {
+    if (userStore.token && to.path === '/login') {
+      return { path: '/items' }
+    }
+    return true
+  }
+
+  if (!userStore.token) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+
+  if (!userStore.profile) {
+    try {
+      await userStore.fetchMe()
+    } catch {
+      userStore.logout()
+      return { path: '/login', query: { redirect: to.fullPath } }
+    }
+  }
+
+  const roles = to.meta.roles
+  if (roles && roles.length > 0 && !roles.includes(userStore.profile!.role)) {
+    ElMessage.warning('无权限访问该页面')
+    return { path: '/items' }
+  }
+
+  return true
+})
+
+export default router

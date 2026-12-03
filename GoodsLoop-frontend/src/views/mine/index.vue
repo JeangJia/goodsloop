@@ -1,0 +1,648 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { Calendar, Edit, Plus, RefreshRight, Delete } from '@element-plus/icons-vue'
+import { confirmAction, promptAction } from '@/utils/dialog'
+import {
+  cancelBorrowApi,
+  lendBorrowApi,
+  pageMyBorrowsApi,
+  pageOwnerBorrowsApi,
+  rejectBorrowApi,
+  returnBorrowApi,
+} from '@/api/borrow'
+import { pageMyAbnormalApi } from '@/api/abnormal'
+import { deleteItemApi, itemDetailApi, offShelfItemApi, pageMyItemsApi } from '@/api/item'
+import type { AbnormalRecord, BorrowRecord } from '@/types/borrow'
+import type { ItemDetailVO, ItemVO } from '@/types/item'
+import { formatCurrency, formatDateTime } from '@/utils/format'
+import PageHeader from '@/components/PageHeader.vue'
+import StatusTag from '@/components/StatusTag.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import ItemFormDialog from '@/components/ItemFormDialog.vue'
+import AbnormalDialog from '@/components/AbnormalDialog.vue'
+
+type TabKey = 'borrow' | 'owner' | 'items' | 'abnormal'
+
+const route = useRoute()
+const router = useRouter()
+
+const activeTab = ref<TabKey>('borrow')
+const borrows = ref<BorrowRecord[]>([])
+const ownerBorrows = ref<BorrowRecord[]>([])
+const myItems = ref<ItemVO[]>([])
+const abnormals = ref<AbnormalRecord[]>([])
+const loading = ref(false)
+
+const createVisible = ref(false)
+const editVisible = ref(false)
+const editTarget = ref<ItemDetailVO | null>(null)
+const abnormalVisible = ref(false)
+const abnormalBorrowId = ref(0)
+const abnormalTitle = ref('')
+
+const tabs = computed(() => [
+  { key: 'borrow' as const, label: '我的借用', count: borrows.value.length },
+  { key: 'owner' as const, label: '我出借的', count: ownerBorrows.value.length },
+  { key: 'items' as const, label: '我发布的', count: myItems.value.length },
+  { key: 'abnormal' as const, label: '异常记录', count: abnormals.value.length },
+])
+
+const ongoingCount = computed(() => borrows.value.filter((item) => item.status === 1).length)
+const pendingCount = computed(() => borrows.value.filter((item) => item.status === 0).length)
+const returnedCount = computed(() => borrows.value.filter((item) => item.status === 2).length)
+const abnormalCount = computed(() => abnormals.value.length)
+
+async function loadBorrows() {
+  const result = await pageMyBorrowsApi({ page: 1, pageSize: 50 })
+  borrows.value = result.records
+}
+
+async function loadOwnerBorrows() {
+  const result = await pageOwnerBorrowsApi({ page: 1, pageSize: 50 })
+  ownerBorrows.value = result.records
+}
+
+async function loadItems() {
+  const result = await pageMyItemsApi({ page: 1, pageSize: 50 })
+  myItems.value = result.records
+}
+
+async function loadAbnormals() {
+  const result = await pageMyAbnormalApi({ page: 1, pageSize: 50 })
+  abnormals.value = result.records
+}
+
+async function reloadAll() {
+  loading.value = true
+  try {
+    await Promise.all([loadBorrows(), loadOwnerBorrows(), loadItems(), loadAbnormals()])
+  } finally {
+    loading.value = false
+  }
+}
+
+async function cancel(record: BorrowRecord) {
+  const confirmed = await confirmAction('取消后该时段将被释放，确定取消预约吗？', '取消预约', {
+    confirmButtonText: '取消预约',
+  })
+  if (!confirmed) {
+    return
+  }
+  await cancelBorrowApi(record.id)
+  ElMessage.success('预约已取消，时段已释放')
+  await reloadAll()
+}
+
+async function lend(record: BorrowRecord) {
+  const confirmed = await confirmAction('确认已将物品交付借用人？', '确认借出', {
+    confirmButtonText: '确认借出',
+    type: 'info',
+  })
+  if (!confirmed) {
+    return
+  }
+  await lendBorrowApi(record.id)
+  ElMessage.success('已确认借出，物品状态更新为借出中')
+  await reloadAll()
+}
+
+async function confirmReturn(record: BorrowRecord) {
+  const confirmed = await confirmAction('确认物品已归还且状态完好？', '确认归还', {
+    confirmButtonText: '确认归还',
+    type: 'info',
+  })
+  if (!confirmed) {
+    return
+  }
+  await returnBorrowApi(record.id)
+  ElMessage.success('归还完成，物品已恢复可借')
+  await reloadAll()
+}
+
+async function reject(record: BorrowRecord) {
+  const reason = await promptAction('请填写驳回原因，借用人会看到该说明', '驳回预约', '例如：物品临时需要自用')
+  if (!reason) {
+    return
+  }
+  await rejectBorrowApi(record.id, reason)
+  ElMessage.success('预约已驳回')
+  await reloadAll()
+}
+
+function openAbnormal(record: BorrowRecord) {
+  abnormalBorrowId.value = record.id
+  abnormalTitle.value = record.itemTitle
+  abnormalVisible.value = true
+}
+
+async function openEdit(item: ItemVO) {
+  editTarget.value = await itemDetailApi(item.id)
+  editVisible.value = true
+}
+
+async function offShelf(item: ItemVO) {
+  const confirmed = await confirmAction(
+    '下架后物品不再出现在广场，可编辑后重新提交审核。',
+    '下架物品',
+    { confirmButtonText: '下架' },
+  )
+  if (!confirmed) {
+    return
+  }
+  await offShelfItemApi(item.id)
+  ElMessage.success('已下架')
+  await reloadAll()
+}
+
+async function removeItem(item: ItemVO) {
+  const confirmed = await confirmAction('删除后不可恢复，确定删除这件物品吗？', '删除物品', {
+    confirmButtonText: '删除',
+  })
+  if (!confirmed) {
+    return
+  }
+  await deleteItemApi(item.id)
+  ElMessage.success('物品已删除')
+  await reloadAll()
+}
+
+onMounted(async () => {
+  await reloadAll()
+  if (route.query.create === '1') {
+    createVisible.value = true
+    router.replace({ path: '/mine' })
+  }
+})
+</script>
+
+<template>
+  <div class="page-shell">
+    <PageHeader
+      eyebrow="PERSONAL HUB"
+      title="我的共享"
+      subtitle="查看借用进度、处理出借请求，管理你发布的闲置物品。"
+    >
+      <el-button type="primary" :icon="Plus" @click="createVisible = true">发布闲置</el-button>
+    </PageHeader>
+
+    <section class="stat-row">
+      <div class="mini-card">
+        <span>借用中</span>
+        <strong>{{ ongoingCount }}</strong>
+      </div>
+      <div class="mini-card amber">
+        <span>待借出</span>
+        <strong>{{ pendingCount }}</strong>
+      </div>
+      <div class="mini-card blue">
+        <span>已归还</span>
+        <strong>{{ returnedCount }}</strong>
+      </div>
+      <div class="mini-card rose">
+        <span>异常记录</span>
+        <strong>{{ abnormalCount }}</strong>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button
+        v-for="tab in tabs"
+        :key="tab.key"
+        type="button"
+        class="tab"
+        :class="{ active: activeTab === tab.key }"
+        @click="activeTab = tab.key"
+      >
+        {{ tab.label }}
+        <span>{{ tab.count }}</span>
+      </button>
+    </div>
+
+    <el-skeleton v-if="loading" animated :rows="6" class="gl-card loading-card" />
+
+    <template v-else>
+      <section v-if="activeTab === 'borrow'" class="list">
+        <article v-for="record in borrows" :key="record.id" class="record gl-card fade-up">
+          <div class="record-cover">
+            <img v-if="record.coverImage" :src="record.coverImage" :alt="record.itemTitle" />
+            <el-icon v-else :size="22"><Picture /></el-icon>
+          </div>
+          <div class="record-main">
+            <div class="record-head">
+              <h4>{{ record.itemTitle }}</h4>
+              <StatusTag kind="borrow" :value="record.status" />
+            </div>
+            <p class="record-sub">物主 {{ record.ownerName }}</p>
+            <div class="range">
+              <el-icon><Calendar /></el-icon>
+              {{ formatDateTime(record.startTime) }} → {{ formatDateTime(record.endTime) }}
+              <em v-if="record.overdue">逾期 {{ record.overdueDays }} 天</em>
+            </div>
+            <p v-if="record.remark" class="remark">备注：{{ record.remark }}</p>
+            <p v-if="record.cancelReason" class="remark danger">说明：{{ record.cancelReason }}</p>
+          </div>
+          <div class="record-actions">
+            <el-button
+              v-if="record.canCancel"
+              size="small"
+              @click="cancel(record)"
+            >
+              取消预约
+            </el-button>
+            <el-button
+              v-if="record.canReportAbnormal"
+              size="small"
+              type="warning"
+              plain
+              @click="openAbnormal(record)"
+            >
+              登记异常
+            </el-button>
+            <el-button size="small" text @click="router.push(`/items/${record.itemId}`)">
+              查看物品
+            </el-button>
+          </div>
+        </article>
+        <EmptyState
+          v-if="!borrows.length"
+          title="还没有借用记录"
+          description="去物品广场看看，找一件心仪的闲置开始第一次借用。"
+        >
+          <el-button type="primary" @click="router.push('/items')">去逛逛</el-button>
+        </EmptyState>
+      </section>
+
+      <section v-else-if="activeTab === 'owner'" class="list">
+        <article v-for="record in ownerBorrows" :key="record.id" class="record gl-card fade-up">
+          <div class="record-cover">
+            <img v-if="record.coverImage" :src="record.coverImage" :alt="record.itemTitle" />
+            <el-icon v-else :size="22"><Picture /></el-icon>
+          </div>
+          <div class="record-main">
+            <div class="record-head">
+              <h4>{{ record.itemTitle }}</h4>
+              <StatusTag kind="borrow" :value="record.status" />
+            </div>
+            <p class="record-sub">借用人 {{ record.borrowerName }}</p>
+            <div class="range">
+              <el-icon><Calendar /></el-icon>
+              {{ formatDateTime(record.startTime) }} → {{ formatDateTime(record.endTime) }}
+              <em v-if="record.overdue">逾期 {{ record.overdueDays }} 天</em>
+            </div>
+            <p v-if="record.remark" class="remark">备注：{{ record.remark }}</p>
+          </div>
+          <div class="record-actions">
+            <el-button v-if="record.canLend" size="small" type="primary" @click="lend(record)">
+              确认借出
+            </el-button>
+            <el-button v-if="record.status === 0" size="small" plain @click="reject(record)">
+              驳回
+            </el-button>
+            <el-button v-if="record.canReturn" size="small" type="success" @click="confirmReturn(record)">
+              确认归还
+            </el-button>
+            <el-button v-if="record.canReportAbnormal" size="small" type="warning" plain @click="openAbnormal(record)">
+              登记异常
+            </el-button>
+          </div>
+        </article>
+        <EmptyState
+          v-if="!ownerBorrows.length"
+          title="暂无出借请求"
+          description="当其他同学预约你的物品后，会在这里显示并等待你确认。"
+        />
+      </section>
+
+      <section v-else-if="activeTab === 'items'" class="item-list">
+        <article v-for="item in myItems" :key="item.id" class="item-row gl-card fade-up">
+          <div class="row-cover">
+            <img v-if="item.coverImage" :src="item.coverImage" :alt="item.title" />
+            <el-icon v-else :size="22"><Picture /></el-icon>
+          </div>
+          <div class="row-main">
+            <div class="record-head">
+              <h4>{{ item.title }}</h4>
+              <StatusTag kind="item" :value="item.status" />
+            </div>
+            <div class="row-meta">
+              <span>{{ item.categoryName }}</span>
+              <span>押金 {{ formatCurrency(item.deposit) }}</span>
+              <span>借出 {{ item.borrowCount }} 次</span>
+              <span>发布 {{ formatDateTime(item.createTime) }}</span>
+            </div>
+          </div>
+          <div class="row-actions">
+            <el-button size="small" :icon="Edit" @click="openEdit(item)">编辑</el-button>
+            <el-button
+              v-if="item.status !== 2 && item.status !== 3"
+              size="small"
+              :icon="RefreshRight"
+              @click="offShelf(item)"
+            >
+              下架
+            </el-button>
+            <el-button size="small" type="danger" plain :icon="Delete" @click="removeItem(item)">
+              删除
+            </el-button>
+          </div>
+        </article>
+        <EmptyState
+          v-if="!myItems.length"
+          title="还没有发布闲置"
+          description="把宿舍里闲置的相机、教材、球拍分享出来，让它继续被需要。"
+        >
+          <el-button type="primary" @click="createVisible = true">发布第一件闲置</el-button>
+        </EmptyState>
+      </section>
+
+      <section v-else class="list">
+        <article v-for="record in abnormals" :key="record.id" class="abnormal gl-card fade-up">
+          <div class="abnormal-head">
+            <div class="abnormal-title">
+              <el-tag :type="record.type === 3 ? 'warning' : 'danger'" effect="light" round size="small">
+                {{ record.typeDesc }}
+              </el-tag>
+              <h4>{{ record.itemTitle }}</h4>
+            </div>
+            <el-tag :type="record.handleStatus === 1 ? 'success' : 'warning'" effect="plain" round size="small">
+              {{ record.handleStatusDesc }}
+            </el-tag>
+          </div>
+          <p class="abnormal-desc">{{ record.description }}</p>
+          <p v-if="record.handleRemark" class="remark success">处理说明：{{ record.handleRemark }}</p>
+          <span class="abnormal-time">登记于 {{ formatDateTime(record.createTime) }}</span>
+        </article>
+        <EmptyState
+          v-if="!abnormals.length"
+          title="没有异常记录"
+          description="借用过程中如遇损坏、丢失或逾期，可在记录中登记异常。"
+        />
+      </section>
+    </template>
+
+    <ItemFormDialog v-model="createVisible" @saved="reloadAll" />
+    <ItemFormDialog v-model="editVisible" :item="editTarget" @saved="reloadAll" />
+    <AbnormalDialog
+      v-model="abnormalVisible"
+      :borrow-id="abnormalBorrowId"
+      :item-title="abnormalTitle"
+      @success="reloadAll"
+    />
+  </div>
+</template>
+
+<style scoped>
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.mini-card {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid var(--gl-border);
+  box-shadow: var(--gl-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 4px solid var(--gl-primary);
+}
+
+.mini-card span {
+  color: var(--gl-text-2);
+  font-size: 12px;
+}
+
+.mini-card strong {
+  font-size: 24px;
+  letter-spacing: -0.03em;
+}
+
+.mini-card.amber {
+  border-left-color: var(--gl-accent);
+}
+.mini-card.blue {
+  border-left-color: #3b82f6;
+}
+.mini-card.rose {
+  border-left-color: #ef4444;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  background: #edf4f1;
+  border-radius: 999px;
+  margin-bottom: 18px;
+  overflow-x: auto;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.tab {
+  border: none;
+  background: transparent;
+  padding: 9px 16px;
+  border-radius: 999px;
+  color: var(--gl-text-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.tab span {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--gl-muted);
+}
+
+.tab.active {
+  background: #fff;
+  color: var(--gl-primary-dark);
+  box-shadow: 0 6px 14px rgba(16, 35, 28, 0.08);
+}
+
+.loading-card {
+  padding: 22px;
+}
+
+.list,
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.record {
+  display: grid;
+  grid-template-columns: 82px 1fr auto;
+  gap: 16px;
+  padding: 14px 18px;
+  align-items: center;
+}
+
+.record-cover,
+.row-cover {
+  width: 82px;
+  height: 70px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--gl-surface-soft);
+  display: grid;
+  place-items: center;
+  color: var(--gl-primary-dark);
+}
+
+.record-cover img,
+.row-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.record-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.record-head h4 {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.record-sub {
+  color: var(--gl-muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.range {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--gl-text-2);
+  background: #f5f9f7;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.range em {
+  font-style: normal;
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.remark {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--gl-text-2);
+}
+
+.remark.danger {
+  color: #b91c1c;
+}
+
+.remark.success {
+  color: #0b7a55;
+}
+
+.record-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 260px;
+}
+
+.item-row {
+  display: grid;
+  grid-template-columns: 74px 1fr auto;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 18px;
+}
+
+.row-cover {
+  width: 74px;
+  height: 62px;
+}
+
+.row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 6px;
+  color: var(--gl-muted);
+  font-size: 12px;
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.abnormal {
+  padding: 18px 20px;
+}
+
+.abnormal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.abnormal-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.abnormal-title h4 {
+  font-size: 15px;
+}
+
+.abnormal-desc {
+  margin-top: 10px;
+  color: var(--gl-text-2);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.abnormal-time {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--gl-muted);
+  font-size: 11px;
+}
+
+@media (max-width: 860px) {
+  .stat-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .record,
+  .item-row {
+    grid-template-columns: 70px 1fr;
+  }
+
+  .record-actions,
+  .row-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    max-width: none;
+  }
+}
+</style>

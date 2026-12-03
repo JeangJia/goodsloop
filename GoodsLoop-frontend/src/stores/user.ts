@@ -1,0 +1,85 @@
+import { computed, ref } from 'vue'
+import { defineStore } from 'pinia'
+import { getMeApi, loginApi, logoutApi, registerApi } from '@/api/auth'
+import type { LoginForm, LoginVO, RegisterForm, UserVO } from '@/types/user'
+import { clearToken, getToken, setToken } from '@/utils/auth'
+
+const USER_KEY = 'goodsloop_user'
+
+function loadUser(): UserVO | null {
+  const raw = localStorage.getItem(USER_KEY)
+  if (!raw) {
+    return null
+  }
+  try {
+    return JSON.parse(raw) as UserVO
+  } catch {
+    return null
+  }
+}
+
+export const useUserStore = defineStore('user', () => {
+  const token = ref(getToken())
+  const profile = ref<UserVO | null>(loadUser())
+
+  const isAdmin = computed(() => profile.value?.role === 'ADMIN')
+  const displayName = computed(() => profile.value?.realName || profile.value?.username || '同学')
+
+  function persist(user: UserVO | null) {
+    profile.value = user
+    if (user) {
+      localStorage.setItem(USER_KEY, JSON.stringify(user))
+    } else {
+      localStorage.removeItem(USER_KEY)
+    }
+  }
+
+  async function login(form: LoginForm) {
+    const data: LoginVO = await loginApi(form)
+    token.value = data.token
+    setToken(data.token)
+    persist({
+      id: data.id,
+      username: data.username,
+      realName: data.realName,
+      role: data.role,
+      avatar: data.avatar,
+      status: 1,
+    })
+    await fetchMe()
+    return data
+  }
+
+  async function register(form: RegisterForm) {
+    const data: LoginVO = await registerApi(form)
+    token.value = data.token
+    setToken(data.token)
+    persist({
+      id: data.id,
+      username: data.username,
+      realName: data.realName,
+      role: data.role,
+      avatar: data.avatar,
+      status: 1,
+    })
+    await fetchMe()
+    return data
+  }
+
+  async function fetchMe() {
+    const user = await getMeApi()
+    persist(user)
+    return user
+  }
+
+  function logout() {
+    if (token.value) {
+      logoutApi().catch(() => undefined)
+    }
+    clearToken()
+    token.value = ''
+    persist(null)
+  }
+
+  return { token, profile, isAdmin, displayName, login, register, fetchMe, logout }
+})

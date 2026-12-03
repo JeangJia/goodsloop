@@ -1,0 +1,70 @@
+server:
+  port: 8080
+
+spring:
+  profiles:
+    active: dev
+  main:
+    allow-circular-references: true
+  datasource:
+    druid:
+      driver-class-name: ${gl.datasource.driver-class-name}
+      url: jdbc:mysql://${gl.datasource.host}:${gl.datasource.port}/${gl.datasource.database}?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true
+      username: ${gl.datasource.username}
+      password: ${gl.datasource.password}
+      initial-size: 5
+      min-idle: 5
+      max-active: 20
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
+
+mybatis-plus:
+  # mapper配置文件
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.jeang.glpojo.entity
+  configuration:
+    # 开启驼峰命名
+    map-underscore-to-camel-case: true
+  global-config:
+    # 关闭启动banner
+    banner: false
+    db-config:
+      # 主键策略：数据库自增
+      id-type: auto
+      # 逻辑删除字段（存在该字段的实体自动生效）
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+logging:
+  level:
+    com:
+      jeang:
+        glserver:
+          mapper: debug
+          service: info
+          controller: info
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+gl:
+  jwt:
+    # 设置jwt签名加密时使用的秘钥
+    secret-key: goodsloop
+    # 设置jwt过期时间（毫秒，默认24小时）
+    ttl: 86400000
+    # 设置前端传递过来的令牌名称
+    token-name: token
+  upload:
+    # 本地文件存储目录
+    path: ./uploads/
+    # 文件访问前缀
+    url-prefix: /uploads/

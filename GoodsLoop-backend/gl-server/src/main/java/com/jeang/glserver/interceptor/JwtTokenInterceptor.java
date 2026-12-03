@@ -1,0 +1,63 @@
+package com.jeang.glserver.interceptor;
+
+import com.jeang.glcommon.constant.JwtClaimsConstant;
+import com.jeang.glcommon.context.BaseContext;
+import com.jeang.glcommon.properties.JwtProperties;
+import com.jeang.glcommon.utils.JwtUtil;
+import io.jsonwebtoken.Claims;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+/**
+ * JWT 令牌校验拦截器
+ */
+@Component
+@Slf4j
+public class JwtTokenInterceptor implements HandlerInterceptor {
+
+    private static final String BEARER_PREFIX = "Bearer ";
+
+    @Autowired
+    private JwtProperties jwtProperties;
+
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        if (!(handler instanceof HandlerMethod)) {
+            return true;
+        }
+
+        String token = request.getHeader(jwtProperties.getTokenName());
+        if (!StringUtils.hasText(token)) {
+            log.debug("请求 {} 未携带令牌", request.getRequestURI());
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            return false;
+        }
+        if (token.startsWith(BEARER_PREFIX)) {
+            token = token.substring(BEARER_PREFIX.length());
+        }
+
+        try {
+            Claims claims = JwtUtil.parseJWT(jwtProperties.getSecretKey(), token);
+            Long userId = Long.valueOf(claims.get(JwtClaimsConstant.USER_ID).toString());
+            Object role = claims.get(JwtClaimsConstant.ROLE);
+            BaseContext.setCurrentId(userId);
+            BaseContext.setCurrentRole(role == null ? null : role.toString());
+            return true;
+        } catch (Exception ex) {
+            log.warn("令牌校验失败：{}", ex.getMessage());
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            return false;
+        }
+    }
+
+    @Override
+    public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
+        BaseContext.remove();
+    }
+}

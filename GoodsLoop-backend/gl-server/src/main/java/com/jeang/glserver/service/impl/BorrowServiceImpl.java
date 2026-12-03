@@ -1,0 +1,287 @@
+package com.jeang.glserver.service.impl;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.jeang.glcommon.constant.MessageConstant;
+import com.jeang.glcommon.context.BaseContext;
+import com.jeang.glcommon.enumeration.BorrowStatus;
+import com.jeang.glcommon.enumeration.ItemStatus;
+import com.jeang.glcommon.enumeration.UserRole;
+import com.jeang.glcommon.exception.BaseException;
+import com.jeang.glcommon.exception.BorrowStateException;
+import com.jeang.glcommon.exception.ItemNotAvailableException;
+import com.jeang.glcommon.exception.ItemNotFoundException;
+import com.jeang.glcommon.exception.ReservationConflictException;
+import com.jeang.glcommon.result.PageResult;
+import com.jeang.glcommon.utils.PageUtil;
+import com.jeang.glpojo.dto.BorrowPageQueryDTO;
+import com.jeang.glpojo.dto.ReservationDTO;
+import com.jeang.glpojo.entity.BorrowRecord;
+import com.jeang.glpojo.entity.ShareItem;
+import com.jeang.glpojo.vo.BorrowRecordVO;
+import com.jeang.glserver.mapper.BorrowRecordMapper;
+import com.jeang.glserver.mapper.ShareItemMapper;
+import com.jeang.glserver.service.BorrowService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+
+@Service
+@Slf4j
+public class BorrowServiceImpl implements BorrowService {
+
+    @Autowired
+    private BorrowRecordMapper borrowRecordMapper;
+
+    @Autowired
+    private ShareItemMapper shareItemMapper;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long reserve(ReservationDTO reservationDTO) {
+        LocalDateTime now = LocalDateTime.now().withSecond(0).withNano(0);
+        LocalDateTime start = reservationDTO.getStartTime();
+        LocalDateTime end = reservationDTO.getEndTime();
+        if (start == null || end == null || !start.isBefore(end) || start.isBefore(now)) {
+            throw new BaseException(MessageConstant.RESERVATION_TIME_INVALID);
+        }
+
+        // 先锁定物品行，使同一物品的预约写入串行化，避免并发下时段重叠
+        ShareItem item = shareItemMapper.selectByIdForUpdate(reservationDTO.getItemId());
+        if (item == null) {
+            throw new ItemNotFoundException(MessageConstant.ITEM_NOT_FOUND);
+        }
+        if (item.getStatus() != ItemStatus.AVAILABLE.getCode()
+                && item.getStatus() != ItemStatus.LENT.getCode()) {
+            throw new ItemNotAvailableException(MessageConstant.ITEM_NOT_AVAILABLE);
+        }
+        Long borrowerId = BaseContext.getCurrentId();
+        if (item.getOwnerId().equals(borrowerId)) {
+            throw new BaseException(MessageConstant.CANNOT_RESERVE_SELF);
+        }
+
+        Long conflict = borrowRecordMapper.countConflict(item.getId(), start, end);
+        if (conflict != null && conflict > 0) {
+            throw new ReservationConflictException(MessageConstant.RESERVATION_CONFLICT);
+        }
+
+        LocalDateTime current = LocalDateTime.now();
+        BorrowRecord record = BorrowRecord.builder()
+                .itemId(item.getId())
+                .ownerId(item.getOwnerId())
+                .borrowerId(borrowerId)
+                .startTime(start)
+                .endTime(end)
+                .status(BorrowStatus.PENDING.getCode())
+                .remark(reservationDTO.getRemark())
+                .createTime(current)
+                .updateTime(current)
+                .build();
+        borrowRecordMapper.insert(record);
+        log.info("用户 {} 预约物品 {}，时段 {} ~ {}", borrowerId, item.getId(), start, end);
+        return record.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void cancel(Long id) {
+        BorrowRecord record = borrowRecordMapper.selectById(id);
+        if (record == null) {
+            throw new BaseException(MessageConstant.RESERVATION_NOT_FOUND);
+        }
+        Long currentId = BaseContext.getCurrentId();
+        boolean admin = UserRole.isAdmin(BaseContext.getCurrentRole());
+        if (!admin && !record.getBorrowerId().equals(currentId)) {
+            throw new BaseException("只能取消自己提交的预约");
+        }
+        BorrowStatus status = BorrowStatus.of(record.getStatus());
+        if (status == null || !status.canCancel()) {
+            throw new BorrowStateException(MessageConstant.RESERVATION_STATE_INVALID);
+        }
+        int rows = borrowRecordMapper.update(null, Wrappers.<BorrowRecord>lambdaUpdate()
+                .eq(BorrowRecord::getId, id)
+                .eq(BorrowRecord::getStatus, BorrowStatus.PENDING.getCode())
+                .set(BorrowRecord::getStatus, BorrowStatus.CANCELLED.getCode())
+                .set(BorrowRecord::getCancelReason, "用户主动取消")
+                .set(BorrowRecord::getUpdateTime, LocalDateTime.now()));
+        if (rows == 0) {
+            throw new BorrowStateException(MessageConstant.BORROW_STATE_INVALID);
+        }
+        log.info("用户 {} 取消预约 {}", currentId, id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void lend(Long id) {
+        BorrowRecord record = getOwnedRecord(id);
+        BorrowStatus status = BorrowStatus.of(record.getStatus());
+        if (status == null || !status.canLend()) {
+            throw new BorrowStateException(MessageConstant.RESERVATION_STATE_INVALID);
+        }
+        LocalDateTime now = LocalDateTime.now();
+
+        // 1. 借用记录：待借出 -> 借用中
+        int recordRows = borrowRecordMapper.update(null, Wrappers.<BorrowRecord>lambdaUpdate()
+                .eq(BorrowRecord::getId, id)
+                .eq(BorrowRecord::getStatus, BorrowStatus.PENDING.getCode())
+                .set(BorrowRecord::getStatus, BorrowStatus.BORROWED.getCode())
+                .set(BorrowRecord::getUpdateTime, now));
+        if (recordRows == 0) {
+            throw new BorrowStateException(MessageConstant.BORROW_STATE_INVALID);
+        }
+
+        // 2. 物品：可借 -> 借出中，并累计借出次数（同一事务，任一步失败整体回滚）
+        int itemRows = shareItemMapper.update(null, Wrappers.<ShareItem>lambdaUpdate()
+                .eq(ShareItem::getId, record.getItemId())
+                .eq(ShareItem::getStatus, ItemStatus.AVAILABLE.getCode())
+                .set(ShareItem::getStatus, ItemStatus.LENT.getCode())
+                .setSql("borrow_count = borrow_count + 1")
+                .set(ShareItem::getUpdateTime, now));
+        if (itemRows == 0) {
+            throw new BorrowStateException(MessageConstant.ITEM_NOT_AVAILABLE);
+        }
+        log.info("借用记录 {} 借出成功，物品 {} 状态更新为借出中", id, record.getItemId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void returnItem(Long id) {
+        BorrowRecord record = getOwnedRecord(id);
+        BorrowStatus status = BorrowStatus.of(record.getStatus());
+        if (status == null || !status.canReturn()) {
+            throw new BorrowStateException(MessageConstant.RESERVATION_STATE_INVALID);
+        }
+        LocalDateTime now = LocalDateTime.now();
+
+        // 1. 借用记录：借用中 -> 已归还
+        int recordRows = borrowRecordMapper.update(null, Wrappers.<BorrowRecord>lambdaUpdate()
+                .eq(BorrowRecord::getId, id)
+                .eq(BorrowRecord::getStatus, BorrowStatus.BORROWED.getCode())
+                .set(BorrowRecord::getStatus, BorrowStatus.RETURNED.getCode())
+                .set(BorrowRecord::getActualReturnTime, now)
+                .set(BorrowRecord::getUpdateTime, now));
+        if (recordRows == 0) {
+            throw new BorrowStateException(MessageConstant.BORROW_STATE_INVALID);
+        }
+
+        // 2. 物品：借出中 -> 可借
+        int itemRows = shareItemMapper.update(null, Wrappers.<ShareItem>lambdaUpdate()
+                .eq(ShareItem::getId, record.getItemId())
+                .eq(ShareItem::getStatus, ItemStatus.LENT.getCode())
+                .set(ShareItem::getStatus, ItemStatus.AVAILABLE.getCode())
+                .set(ShareItem::getUpdateTime, now));
+        if (itemRows == 0) {
+            throw new BorrowStateException(MessageConstant.ITEM_NOT_AVAILABLE);
+        }
+        log.info("借用记录 {} 归还成功，物品 {} 状态更新为可借", id, record.getItemId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void reject(Long id, String reason) {
+        BorrowRecord record = getOwnedRecord(id);
+        BorrowStatus status = BorrowStatus.of(record.getStatus());
+        if (status == null || !status.canReject()) {
+            throw new BorrowStateException(MessageConstant.RESERVATION_STATE_INVALID);
+        }
+        if (reason == null || reason.isBlank()) {
+            throw new BaseException("驳回时请填写驳回原因");
+        }
+        int rows = borrowRecordMapper.update(null, Wrappers.<BorrowRecord>lambdaUpdate()
+                .eq(BorrowRecord::getId, id)
+                .eq(BorrowRecord::getStatus, BorrowStatus.PENDING.getCode())
+                .set(BorrowRecord::getStatus, BorrowStatus.REJECTED.getCode())
+                .set(BorrowRecord::getCancelReason, reason)
+                .set(BorrowRecord::getUpdateTime, LocalDateTime.now()));
+        if (rows == 0) {
+            throw new BorrowStateException(MessageConstant.BORROW_STATE_INVALID);
+        }
+        log.info("物主 {} 驳回预约 {}", BaseContext.getCurrentId(), id);
+    }
+
+    @Override
+    public PageResult pageMine(BorrowPageQueryDTO queryDTO) {
+        queryDTO.setBorrowerId(BaseContext.getCurrentId());
+        return doPage(queryDTO);
+    }
+
+    @Override
+    public PageResult pageOwner(BorrowPageQueryDTO queryDTO) {
+        queryDTO.setOwnerId(BaseContext.getCurrentId());
+        return doPage(queryDTO);
+    }
+
+    @Override
+    public PageResult pageAll(BorrowPageQueryDTO queryDTO) {
+        return doPage(queryDTO);
+    }
+
+    @Override
+    public BorrowRecordVO detail(Long id) {
+        BorrowRecordVO vo = borrowRecordMapper.selectRecordDetail(id);
+        if (vo == null) {
+            throw new BaseException(MessageConstant.RESERVATION_NOT_FOUND);
+        }
+        Long currentId = BaseContext.getCurrentId();
+        boolean admin = UserRole.isAdmin(BaseContext.getCurrentRole());
+        if (!admin && !vo.getBorrowerId().equals(currentId) && !vo.getOwnerId().equals(currentId)) {
+            throw new BaseException(MessageConstant.FORBIDDEN);
+        }
+        fillVO(vo);
+        return vo;
+    }
+
+    /**
+     * 校验当前用户是否为物主或管理员
+     */
+    private BorrowRecord getOwnedRecord(Long id) {
+        BorrowRecord record = borrowRecordMapper.selectById(id);
+        if (record == null) {
+            throw new BaseException(MessageConstant.RESERVATION_NOT_FOUND);
+        }
+        Long currentId = BaseContext.getCurrentId();
+        boolean admin = UserRole.isAdmin(BaseContext.getCurrentRole());
+        if (!admin && !record.getOwnerId().equals(currentId)) {
+            throw new BaseException("仅物主可执行该操作");
+        }
+        return record;
+    }
+
+    private PageResult doPage(BorrowPageQueryDTO queryDTO) {
+        Page<BorrowRecordVO> page = new Page<>(PageUtil.page(queryDTO.getPage()), PageUtil.pageSize(queryDTO.getPageSize()));
+        Page<BorrowRecordVO> result = borrowRecordMapper.selectRecordPage(page, queryDTO);
+        List<BorrowRecordVO> records = result.getRecords();
+        records.forEach(this::fillVO);
+        return new PageResult(result.getTotal(), records);
+    }
+
+    /**
+     * 补充状态描述、逾期标识与可执行操作，供前端按钮动态展示
+     */
+    protected void fillVO(BorrowRecordVO vo) {
+        vo.setStatusDesc(BorrowStatus.descOf(vo.getStatus()));
+        LocalDateTime now = LocalDateTime.now();
+        boolean overdue = vo.getStatus() != null
+                && vo.getStatus() == BorrowStatus.BORROWED.getCode()
+                && vo.getEndTime() != null
+                && vo.getEndTime().isBefore(now);
+        vo.setOverdue(overdue);
+        vo.setOverdueDays(overdue ? Math.max(1L, ChronoUnit.DAYS.between(vo.getEndTime(), now)) : 0L);
+
+        Long currentId = BaseContext.getCurrentId();
+        boolean admin = UserRole.isAdmin(BaseContext.getCurrentRole());
+        boolean isBorrower = currentId != null && currentId.equals(vo.getBorrowerId());
+        boolean isOwner = currentId != null && currentId.equals(vo.getOwnerId());
+        Integer status = vo.getStatus();
+
+        vo.setCanCancel(status != null && status == BorrowStatus.PENDING.getCode() && (isBorrower || admin));
+        vo.setCanLend(status != null && status == BorrowStatus.PENDING.getCode() && (isOwner || admin));
+        vo.setCanReturn(status != null && status == BorrowStatus.BORROWED.getCode() && (isOwner || admin));
+        vo.setCanReportAbnormal(status != null && status == BorrowStatus.BORROWED.getCode() && (isBorrower || isOwner));
+    }
+}

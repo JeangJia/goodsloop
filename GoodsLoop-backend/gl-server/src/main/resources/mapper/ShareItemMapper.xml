@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jeang.glserver.mapper.ShareItemMapper">
+
+    <sql id="itemColumns">
+        i.id,
+        i.owner_id,
+        u.real_name AS owner_name,
+        i.category_id,
+        c.name AS category_name,
+        i.title,
+        i.cover_image,
+        i.condition_level,
+        i.deposit,
+        i.item_value,
+        i.status,
+        i.borrow_count,
+        i.create_time
+    </sql>
+
+    <select id="selectItemPage" resultType="com.jeang.glpojo.vo.ItemVO">
+        SELECT
+        <include refid="itemColumns"/>
+        FROM share_item i
+        LEFT JOIN sys_user u ON u.id = i.owner_id
+        LEFT JOIN item_category c ON c.id = i.category_id
+        <where>
+            i.deleted = 0
+            <if test="query.keyword != null and query.keyword != ''">
+                AND i.title LIKE CONCAT('%', #{query.keyword}, '%')
+            </if>
+            <if test="query.categoryId != null">
+                AND i.category_id = #{query.categoryId}
+            </if>
+            <if test="query.status != null">
+                AND i.status = #{query.status}
+            </if>
+            <if test="query.ownerId != null">
+                AND i.owner_id = #{query.ownerId}
+            </if>
+        </where>
+        <choose>
+            <when test="query.sort == 'popular'">
+                ORDER BY i.borrow_count DESC, i.create_time DESC
+            </when>
+            <otherwise>
+                ORDER BY i.create_time DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectItemDetail" resultType="com.jeang.glpojo.vo.ItemDetailVO">
+        SELECT
+            i.id,
+            i.owner_id,
+            u.real_name AS owner_name,
+            u.avatar AS owner_avatar,
+            u.phone AS owner_phone,
+            i.category_id,
+            c.name AS category_name,
+            i.title,
+            i.description,
+            i.cover_image,
+            i.condition_level,
+            i.deposit,
+            i.item_value,
+            i.borrow_note,
+            i.status,
+            i.audit_remark,
+            i.borrow_count,
+            i.create_time
+        FROM share_item i
+        LEFT JOIN sys_user u ON u.id = i.owner_id
+        LEFT JOIN item_category c ON c.id = i.category_id
+        WHERE i.id = #{id} AND i.deleted = 0
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="com.jeang.glpojo.entity.ShareItem">
+        SELECT *
+        FROM share_item
+        WHERE id = #{id} AND deleted = 0
+        FOR UPDATE
+    </select>
+
+</mapper>

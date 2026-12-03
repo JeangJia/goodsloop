@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jeang.glserver.mapper.StatMapper">
+
+    <select id="selectOverview" resultType="com.jeang.glpojo.vo.StatOverviewVO">
+        SELECT
+            (SELECT COUNT(*) FROM share_item WHERE deleted = 0) AS item_total,
+            (SELECT COUNT(*) FROM share_item WHERE deleted = 0 AND status = 1) AS available_count,
+            (SELECT COUNT(*) FROM share_item WHERE deleted = 0 AND status = 2) AS lent_count,
+            (SELECT COUNT(*) FROM share_item WHERE deleted = 0 AND status = 0) AS pending_audit_count,
+            (SELECT COUNT(*) FROM borrow_record WHERE status IN (0, 1)) AS active_reservation_count,
+            (SELECT COUNT(*) FROM borrow_record WHERE status = 1) AS borrowing_count,
+            (SELECT COUNT(*) FROM borrow_record WHERE status = 2) AS returned_count,
+            (SELECT COUNT(*) FROM abnormal_record) AS abnormal_count,
+            (SELECT COUNT(*) FROM sys_user WHERE role = 'STUDENT') AS user_count
+    </select>
+
+    <select id="selectBorrowTrend" resultType="com.jeang.glpojo.vo.TrendVO">
+        SELECT
+            DATE_FORMAT(start_time, '%Y-%m') AS month,
+            COUNT(*) AS borrow_count,
+            0 AS return_count
+        FROM borrow_record
+        WHERE status IN (1, 2)
+          AND start_time &gt;= #{startTime}
+        GROUP BY DATE_FORMAT(start_time, '%Y-%m')
+        ORDER BY month ASC
+    </select>
+
+    <select id="selectReturnTrend" resultType="com.jeang.glpojo.vo.TrendVO">
+        SELECT
+            DATE_FORMAT(actual_return_time, '%Y-%m') AS month,
+            0 AS borrow_count,
+            COUNT(*) AS return_count
+        FROM borrow_record
+        WHERE status = 2
+          AND actual_return_time IS NOT NULL
+          AND actual_return_time &gt;= #{startTime}
+        GROUP BY DATE_FORMAT(actual_return_time, '%Y-%m')
+        ORDER BY month ASC
+    </select>
+
+    <select id="selectTopItems" resultType="com.jeang.glpojo.vo.TopItemVO">
+        SELECT
+            i.id AS item_id,
+            i.title,
+            i.cover_image,
+            COUNT(r.id) AS borrow_count
+        FROM share_item i
+        INNER JOIN borrow_record r ON r.item_id = i.id AND r.status IN (1, 2)
+        WHERE i.deleted = 0
+        GROUP BY i.id, i.title, i.cover_image
+        ORDER BY borrow_count DESC, i.id ASC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

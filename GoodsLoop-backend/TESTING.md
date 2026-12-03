@@ -1,0 +1,52 @@
+# 后端测试说明
+
+## 一、自动化测试（JUnit 5）
+
+执行命令：
+
+```bash
+cd GoodsLoop-backend
+mvn test
+```
+
+当前结果：**7 个测试类、30 个测试方法全部通过**（Failures: 0, Errors: 0）。
+
+| 测试类 | 数量 | 覆盖点 |
+| --- | --- | --- |
+| `BorrowStatusTest` | 4 | 预约/借用状态机合法与非法流转、未知状态编码边界 |
+| `BorrowServiceImplTest` | 11 | 时间段合法性、预约自己物品、时段冲突、预约成功、重复借出、借出同事务更新、物品更新失败回滚、取消已借出记录、非物主归还、归还成功 |
+| `ItemServiceImplTest` | 4 | 有有效预约禁止删除、无占用允许逻辑删除、驳回必填理由、非待审核不可重复审核 |
+| `StatServiceImplTest` | 4 | 异常率计算、无归还记录除零、趋势补全六个月、TOP 数量上限 |
+| `JwtUtilTest` | 3 | 令牌签发解析、过期令牌、错误秘钥 |
+| `DigestUtilTest` | 2 | 密码摘要与初始化数据一致、不同密码摘要不同 |
+| `PageUtilTest` | 2 | 非法页码回退、分页大小上限 100 |
+
+## 二、测试用例清单（正常 / 异常 / 边界）
+
+前置条件：导入 `db.sql`，修改 `application-dev.yml` 数据库密码，启动后端（8080）。
+
+| 编号 | 类型 | 场景 | 输入/步骤 | 预期结果 | 对应测试 |
+| --- | --- | --- | --- | --- | --- |
+| TC-01 | 正常 | 学生登录用户端 | `POST /user/auth/login`，lisiyuan / 123456 | `code=1`，返回 token 且 role=STUDENT | 手工 |
+| TC-02 | 异常 | 密码错误登录 | `POST /user/auth/login`，lisiyuan / 000000 | `code=0`，提示“密码错误” | 手工 |
+| TC-03 | 边界 | 重复用户名注册 | `POST /user/auth/register`，username=admin | `code=0`，提示“用户名已存在” | 手工 |
+| TC-04 | 正常 | 发布物品 | 学生 token 调用 `POST /user/item`，填写分类、名称、成色 | 新增成功，状态为 0-待审核 | 手工 |
+| TC-05 | 正常 | 管理员审核通过 | `PUT /admin/item/audit`，approved=true | 物品状态变为 1-可借 | 手工 |
+| TC-06 | 异常 | 预约自己发布的物品 | 物主用自己的 token 预约该物品 | `code=0`，提示不能预约自己的物品 | `reserveRejectsOwnItem` |
+| TC-07 | 边界 | 预约结束时间早于开始时间 | startTime=2026-12-10 10:00，endTime=2026-12-10 09:00 | `code=0`，提示预约时间不合法 | `reserveRejectsInvalidPeriod` |
+| TC-08 | 异常 | 同一物品时段重叠预约 | 已有 11-28 09:00 ~ 12-05 18:00 的借用中记录，再预约 12-01 09:00 ~ 12-02 18:00 | `code=0`，提示时段已被预约 | `reserveRejectsOverlappingPeriod` |
+| TC-09 | 正常 | 确认借出 | 物主调用 `PUT /user/borrow/{id}/lend` | 借用记录变为 1-借用中，物品变为 2-借出中，borrow_count +1 | `lendUpdatesRecordAndItem` |
+| TC-10 | 异常 | 重复借出 | 对已借用中的记录再次调用 lend | `code=0`，提示状态已变更 | `lendRejectsBorrowedState` |
+| TC-11 | 异常 | 删除存在有效预约的物品 | 物主删除有 PENDING 记录的物品 | `code=0`，提示存在有效预约或借用记录，无法删除 | `deleteBlockedByActiveReservation` |
+| TC-12 | 正常 | 取消预约释放占用 | 借用人取消 PENDING 记录后，重新预约同一时段 | 取消成功，再次预约成功 | 手工（顺序调用） |
+| TC-13 | 正常 | 确认归还 | 物主调用 `PUT /user/borrow/{id}/return` | 记录变为 2-已归还并写入 actual_return_time，物品恢复 1-可借 | `returnUpdatesRecordAndItem` |
+| TC-14 | 边界 | 非物主确认归还 | 借用人调用 return 接口 | `code=0`，提示仅物主可执行 | `returnRejectsNonOwner` |
+| TC-15 | 正常 | 上传图片 | `POST /user/upload` 上传 200KB 的 png | 返回 `/uploads/{uuid}.png`，可直接访问 | 手工 |
+| TC-16 | 边界 | 上传超大/非法文件 | 上传 6MB 文件或 txt 文件 | 提示图片不能超过 5MB / 仅支持图片格式 | 手工 |
+| TC-17 | 异常 | 学生访问管理端 | 学生 token 调用 `GET /admin/user/page` | HTTP 403 | 手工 |
+| TC-18 | 边界 | 分页参数越界 | 传 pageSize=1000、page=0 | 实际 pageSize=100、page=1 | `normalizePageSize` / `normalizePage` |
+| TC-19 | 正常 | 统计看板 | `GET /admin/stat/overview`、`/trend`、`/top` | 返回指标、六个月趋势、TOP5 | 手工 |
+| TC-20 | 异常 | 未登录访问业务接口 | 不携带 token 调用 `/user/item/page` | HTTP 401 | 手工 |
+| TC-21 | 正常 | 管理员登录管理端 | `POST /admin/auth/login`，admin / 123456 | `code=1`，role=ADMIN | 手工 |
+| TC-22 | 异常 | 学生登录管理端 | `POST /admin/auth/login`，lisiyuan / 123456 | `code=0`，提示不是管理员 | 手工 |
+| TC-23 | 异常 | 学生令牌访问管理端 | 学生 token 调用 `GET /admin/user/page` | HTTP 403 | 手工 |

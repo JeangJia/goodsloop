@@ -1,0 +1,9 @@
+gl:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    host: localhost
+    port: 3306
+    database: goodsloop
+    username: root
+    # 复制本文件为 application-dev.yml 后填写本地数据库密码
+    password: your-database-password

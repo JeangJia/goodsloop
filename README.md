@@ -1,0 +1,123 @@
+# GoodsLoop 校园闲置物品共享与循环利用系统
+
+面向校园物品借用的共享平台：学生发布闲置 → 管理员审核 → 按时间段预约 → 物主确认借出 → 归还 → 异常登记 → 记录查询与统计。
+
+采用**用户端 + 管理端**双前端架构，两端相互独立、共用同一后端与数据库。
+
+## 双端架构
+
+| 端 | 工程 | 端口 | 访问入口 | 职责 |
+| --- | --- | --- | --- | --- |
+| 用户端 | `GoodsLoop-frontend` | 5173 | http://localhost:5173 | 注册登录、物品广场、详情预约、我的共享 |
+| 管理端 | `GoodsLoop-admin` | 5174 | http://localhost:5174 | 物品审核、借用/异常记录、统计看板、用户与分类管理 |
+| 后端 | `GoodsLoop-backend` | 8080 | http://localhost:8080 | `/user/**` 与 `/admin/**` 两套接口 |
+
+两端使用**独立登录接口与独立令牌**：
+
+- 用户端：`POST /user/auth/login`，学生注册 `POST /user/auth/register`
+- 管理端：`POST /admin/auth/login`，仅 `ADMIN` 角色可登录
+- 其余 `/user/**` 需要登录；`/admin/**` 需要管理员角色，否则返回 401 / 403
+
+## 技术栈
+
+- 后端：Spring Boot 3.3.5、Java 21、Maven 多模块、MyBatis-Plus 3.5.7、Druid、JWT 0.12.6、Knife4j 4.5.0、MySQL 8
+- 前端：Vue 3.5、TypeScript、Vite 8、Element Plus、Pinia、Vue Router、Axios、ECharts
+- 数据库：`goodsloop`（5 张业务表、9 个外键关联、初始化数据）
+
+## 目录
+
+```
+GoodsLoop/
+├── db.sql                    # 建库建表 + 初始化数据
+├── GoodsLoop-backend/        # gl-common / gl-pojo / gl-server
+│   └── TESTING.md            # 测试用例与自动化测试说明
+├── GoodsLoop-frontend/       # 用户端 Vue3（5173）
+└── GoodsLoop-admin/          # 管理端 Vue3（5174）
+```
+
+## 快速启动
+
+### 1. 数据库
+
+```bash
+mysql -uroot -p < db.sql
+```
+
+脚本会重建 `goodsloop` 库，并写入管理员、学生、分类、10 件物品、12 条借用记录与 3 条异常记录。
+
+### 2. 后端
+
+复制 `GoodsLoop-backend/gl-server/src/main/resources/application-dev.example.yml` 为 `application-dev.yml`，填写本地数据库账号密码（该文件已被 `.gitignore` 忽略，不会提交到仓库），然后：
+
+```bash
+cd GoodsLoop-backend
+mvn clean package -DskipTests
+java -jar gl-server/target/gl-server-1.0-SNAPSHOT.jar
+```
+
+- 接口地址：http://localhost:8080
+- 接口文档（Knife4j）：http://localhost:8080/doc.html
+
+### 3. 用户端
+
+```bash
+cd GoodsLoop-frontend
+npm install
+npm run dev
+```
+
+访问 http://localhost:5173。
+
+### 4. 管理端
+
+```bash
+cd GoodsLoop-admin
+npm install
+npm run dev
+```
+
+访问 http://localhost:5174。
+
+两端均通过 Vite 代理将 `/api`、`/uploads` 转发到 `http://localhost:8080`。
+
+## 初始账号
+
+导入 `db.sql` 时会创建 1 个管理员账号与 4 个学生账号，初始账号与密码见脚本内的初始化数据。
+首次登录后请及时修改密码。学生账号无法登录管理端，管理员账号也无法登录用户端。
+
+## 关键业务规则实现
+
+1. **预约时段不重叠**：`BorrowServiceImpl#reserve` 在事务内先执行 `SELECT ... FOR UPDATE` 锁定物品行，再用半开区间 `start_time < #{endTime} AND end_time > #{startTime}` 统计冲突，保证并发下同一物品的预约串行执行，不同物品互不阻塞。
+2. **合法状态转换**：`BorrowStatus` 枚举集中承载 `待借出 → 借用中 → 已归还`、`待借出 → 已取消/已驳回` 的流转判断；所有写操作使用条件更新并校验影响行数，防止并发双写。
+3. **借出/归还同事务**：`lend`、`returnItem` 在同一个 `@Transactional` 内更新借用记录与物品状态，任一步影响行数为 0 即抛异常回滚。
+4. **取消释放占用**：取消仅允许待借出状态，置为已取消后不再参与重叠统计，时段自动释放。
+5. **删除保护**：存在待借出/借用中记录（或物品处于借出中）时禁止删除，其余情况执行逻辑删除。
+6. **异常与逾期**：借用双方可登记异常，管理员处理；每日 1:00 定时扫描逾期借用并幂等写入逾期异常。
+7. **文件上传**：`POST /user/upload` 校验图片类型与 5MB 大小限制，保存到 `./uploads/`，通过 `/uploads/**` 静态映射访问。
+
+## 页面
+
+**用户端（5173）**
+
+- 登录 / 学生注册
+- 物品广场：搜索、分类、状态、排序、分页
+- 物品详情与时段预约
+- 我的共享：我的借用 / 我出借的 / 我发布的 / 异常记录
+
+**管理端（5174）**
+
+- 管理员登录（独立入口）
+- 物品审核：通过 / 驳回并填写理由
+- 借用记录：多条件查询、确认借出/归还、异常处理
+- 统计看板：指标卡、月度趋势、热门 TOP5、异常率
+- 用户管理：查询、启用/禁用、重置密码
+- 分类管理：新增、编辑、删除保护
+
+## 测试
+
+```bash
+cd GoodsLoop-backend
+mvn test
+```
+
+当前 7 个测试类、30 个 JUnit 5 测试全部通过；20 条正常/异常/边界用例见 `GoodsLoop-backend/TESTING.md`。

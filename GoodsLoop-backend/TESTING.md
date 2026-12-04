@@ -9,13 +9,15 @@ cd GoodsLoop-backend
 mvn test
 ```
 
-当前结果：**9 个测试类、42 个测试方法全部通过**（Failures: 0, Errors: 0）。
+当前结果：**11 个测试类、53 个测试方法全部通过**（Failures: 0, Errors: 0）。
 
 | 测试类 | 数量 | 覆盖点 |
 | --- | --- | --- |
 | `BorrowStatusTest` | 4 | 预约/借用状态机合法与非法流转、未知状态编码边界 |
 | `BorrowServiceImplTest` | 15 | 时间段合法性、预约自己物品、时段冲突、预约成功、重复借出、借出同事务更新、物品更新失败回滚、取消已借出记录、非物主归还、归还成功、过期预约禁止借出与隐藏操作、已归还记录补登异常、驳回原因长度边界 |
 | `ItemServiceImplTest` | 7 | 有有效预约禁止删除、无占用允许逻辑删除、驳回必填理由、非待审核不可重复审核、编辑前锁定并校验有效预约、广场默认展示可借与借出中、借出中筛选 |
+| `FavoriteServiceImplTest` | 5 | 首次收藏、重复收藏幂等、不可见物品拒绝、取消收藏、收藏分页补充状态描述 |
+| `NotificationServiceImplTest` | 6 | 通知写入与内容截断、未读数、分页类型描述、越权已读拦截、单条已读、全部已读 |
 | `TokenBlacklistTest` | 2 | 注销令牌失效、过期黑名单记录自动失效 |
 | `CategoryServiceImplTest` | 2 | 分类下存在逻辑删除物品时禁止删除、无物品时允许删除 |
 | `StatServiceImplTest` | 5 | 异常率计算、异常率上限、无归还记录除零、趋势补全六个月、TOP 数量上限 |
@@ -60,3 +62,7 @@ mvn test
 | TC-29 | 正常 | 已归还后补登异常 | 借用人对已归还记录提交异常登记 | `code=1`，异常记录写入，接口返回 `canReportAbnormal=true` | `returnedRecordAllowsAbnormalReport` |
 | TC-30 | 正常 | 退出登录服务端注销 | 用户点击退出后，再使用原 token 调用 `/user/auth/me` | 原 token 返回 HTTP 401 | 手工 |
 | TC-31 | 边界 | 驳回原因超长 | 物主驳回预约时提交 256 个字符的原因 | `code=0`，提示驳回原因不能超过 255 个字符 | `rejectRejectsTooLongReason` |
+| TC-32 | 正常 | 收藏与取消收藏 | 学生对可借物品收藏、取消收藏，再查看详情 | 详情收藏人数与 `favorited` 同步变化，收藏页显示该物品 | `addCreatesFavorite` / `removeDeletesFavorite` |
+| TC-33 | 边界 | 重复收藏同一物品 | 连续两次收藏同一物品 | 第二次保持幂等，不产生重复记录 | `addIsIdempotent` |
+| TC-34 | 正常 | 预约后通知物主 | 学生提交预约后查看物主未读数与最新通知 | 未读数增加，标题为“收到新的借用预约” | `sendInsertsNotification` + 手工 |
+| TC-35 | 异常 | 越权读取他人通知 | 用户 A 调用 `PUT /user/notification/{B的通知ID}/read` | `code=0`，提示通知不存在 | `markReadRejectsOtherUser` |

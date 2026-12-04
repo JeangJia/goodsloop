@@ -72,9 +72,14 @@ export const useUserStore = defineStore('user', () => {
     return user
   }
 
-  function logout() {
-    if (token.value) {
-      logoutApi().catch(() => undefined)
+  async function logout(revoke = true) {
+    // 必须先等待注销请求携带当前令牌发出，再清理本地状态；否则 axios 拦截器读不到 token
+    if (revoke && token.value) {
+      try {
+        await logoutApi()
+      } catch {
+        // 网络异常或令牌已失效时仍需完成本地退出
+      }
     }
     clearToken()
     token.value = ''

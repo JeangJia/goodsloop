@@ -55,9 +55,14 @@ export const useUserStore = defineStore('adminUser', () => {
     return user
   }
 
-  function logout() {
-    if (token.value) {
-      adminLogoutApi().catch(() => undefined)
+  async function logout(revoke = true) {
+    // 先等待注销请求发出，避免本地令牌先被清空导致请求不带 token
+    if (revoke && token.value) {
+      try {
+        await adminLogoutApi()
+      } catch {
+        // 网络异常或令牌已失效时仍需完成本地退出
+      }
     }
     clearToken()
     token.value = ''

@@ -66,7 +66,8 @@ router.beforeEach(async (to) => {
     try {
       await userStore.fetchMe()
     } catch {
-      userStore.logout()
+      // 登录态已失效，无需再向服务端发起注销请求
+      await userStore.logout(false)
       return { path: '/login', query: { redirect: to.fullPath } }
     }
   }

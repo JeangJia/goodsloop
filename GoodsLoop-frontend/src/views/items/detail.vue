@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Edit, RefreshRight, ShoppingCart } from '@element-plus/icons-vue'
@@ -68,6 +68,7 @@ function disabledDate(date: Date) {
 
 async function load() {
   loading.value = true
+  imageError.value = false
   try {
     detail.value = await itemDetailApi(itemId.value)
   } catch {
@@ -84,7 +85,7 @@ function openReserve() {
 }
 
 async function submitReserve() {
-  const [startTime, endTime] = range.value
+  const [startTime, endTime] = range.value ?? []
   if (!startTime || !endTime) {
     ElMessage.warning('请选择预约时段')
     return
@@ -132,6 +133,7 @@ async function handleDelete() {
 }
 
 onMounted(load)
+watch(() => route.params.id, load)
 </script>
 
 <template>

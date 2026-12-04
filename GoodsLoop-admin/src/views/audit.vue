@@ -79,6 +79,7 @@ async function approve(row: ItemVO) {
   }
   await auditItemApi({ id: row.id, approved: true, auditRemark: '审核通过' })
   ElMessage.success('已通过审核，物品已上架')
+  drawerVisible.value = false
   await load()
 }
 
@@ -103,6 +104,7 @@ async function submitReject() {
   })
   ElMessage.success('已驳回，理由将展示给发布人')
   rejectVisible.value = false
+  drawerVisible.value = false
   await load()
 }
 

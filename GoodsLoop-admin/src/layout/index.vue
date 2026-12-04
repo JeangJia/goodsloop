@@ -45,7 +45,7 @@ async function handleCommand(command: string) {
     if (!confirmed) {
       return
     }
-    userStore.logout()
+    await userStore.logout()
     router.push('/login')
     return
   }

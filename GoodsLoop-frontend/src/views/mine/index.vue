@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Calendar, Edit, Plus, RefreshRight, Delete } from '@element-plus/icons-vue'
@@ -226,13 +226,23 @@ async function removeItem(item: ItemVO) {
   await reloadAll()
 }
 
-onMounted(async () => {
-  await reloadAll()
+function openCreateFromQuery() {
   if (route.query.create === '1') {
     createVisible.value = true
     router.replace({ path: '/mine' })
   }
+}
+
+onMounted(async () => {
+  await reloadAll()
+  openCreateFromQuery()
 })
+
+// 已经停留在“我的共享”时再次点击发布，页面不会重新挂载，需要监听查询参数
+watch(
+  () => route.query.create,
+  () => openCreateFromQuery(),
+)
 </script>
 
 <template>

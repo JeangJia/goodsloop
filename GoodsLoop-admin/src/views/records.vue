@@ -43,7 +43,7 @@ const handleTarget = ref<AbnormalRecord | null>(null)
 async function loadBorrows() {
   borrowLoading.value = true
   try {
-    if (dateRange.value.length === 2) {
+    if (dateRange.value?.length === 2) {
       borrowQuery.startDate = dateRange.value[0]
       borrowQuery.endDate = dateRange.value[1]
     } else {

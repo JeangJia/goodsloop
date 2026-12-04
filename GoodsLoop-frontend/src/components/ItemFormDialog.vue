@@ -51,6 +51,7 @@ watch(
     if (!open) {
       return
     }
+    form.id = undefined
     Object.assign(form, emptyForm())
     if (props.item) {
       Object.assign(form, {

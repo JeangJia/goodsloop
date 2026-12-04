@@ -33,6 +33,18 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/mine/index.vue'),
         meta: { title: '我的共享' },
       },
+      {
+        path: 'favorites',
+        name: 'Favorites',
+        component: () => import('@/views/favorites/index.vue'),
+        meta: { title: '我的收藏' },
+      },
+      {
+        path: 'notifications',
+        name: 'Notifications',
+        component: () => import('@/views/notifications/index.vue'),
+        meta: { title: '消息通知' },
+      },
     ],
   },
   {

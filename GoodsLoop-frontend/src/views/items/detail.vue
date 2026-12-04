@@ -2,8 +2,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft, Edit, RefreshRight, ShoppingCart } from '@element-plus/icons-vue'
+import { ArrowLeft, Edit, RefreshRight, ShoppingCart, Star, StarFilled } from '@element-plus/icons-vue'
 import { confirmAction } from '@/utils/dialog'
+import { addFavoriteApi, removeFavoriteApi } from '@/api/favorite'
 import { deleteItemApi, itemDetailApi, offShelfItemApi } from '@/api/item'
 import { reserveApi } from '@/api/borrow'
 import { useUserStore } from '@/stores/user'
@@ -23,6 +24,7 @@ const imageError = ref(false)
 const reserveVisible = ref(false)
 const editVisible = ref(false)
 const submitting = ref(false)
+const favoriteLoading = ref(false)
 const range = ref<string[]>([])
 const remark = ref('')
 
@@ -82,6 +84,26 @@ function openReserve() {
   range.value = []
   remark.value = ''
   reserveVisible.value = true
+}
+
+async function toggleFavorite() {
+  if (!detail.value) {
+    return
+  }
+  favoriteLoading.value = true
+  try {
+    const next = !detail.value.favorited
+    if (next) {
+      await addFavoriteApi(itemId.value)
+    } else {
+      await removeFavoriteApi(itemId.value)
+    }
+    detail.value.favorited = next
+    detail.value.favoriteCount = Math.max(0, (detail.value.favoriteCount || 0) + (next ? 1 : -1))
+    ElMessage.success(next ? '已加入收藏' : '已取消收藏')
+  } finally {
+    favoriteLoading.value = false
+  }
 }
 
 async function submitReserve() {
@@ -237,6 +259,17 @@ watch(() => route.params.id, load)
           </div>
 
           <div class="actions">
+            <el-button
+              v-if="detail.status === 1 || detail.status === 2 || detail.favorited"
+              :type="detail.favorited ? 'warning' : 'default'"
+              :icon="detail.favorited ? StarFilled : Star"
+              :loading="favoriteLoading"
+              plain
+              @click="toggleFavorite"
+            >
+              {{ detail.favorited ? '已收藏' : '收藏' }} {{ detail.favoriteCount || 0 }}
+            </el-button>
+
             <template v-if="isOwner">
               <el-button v-if="detail.status !== 2" :icon="Edit" @click="editVisible = true">编辑物品</el-button>
               <el-button v-if="detail.status !== 2 && detail.status !== 3" :icon="RefreshRight" @click="handleOffShelf">

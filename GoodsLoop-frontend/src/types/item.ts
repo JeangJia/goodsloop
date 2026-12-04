@@ -32,6 +32,8 @@ export interface ItemDetailVO extends ItemVO {
   borrowNote?: string
   auditRemark?: string
   occupiedSlots: TimeSlot[]
+  favoriteCount: number
+  favorited: boolean
 }
 
 export interface ItemQuery extends PageQuery {

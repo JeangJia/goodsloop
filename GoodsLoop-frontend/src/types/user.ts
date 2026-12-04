@@ -9,16 +9,19 @@ export interface LoginForm {
 
 export interface RegisterForm {
   username: string
-  password: string
   realName: string
-  studentNo: string
-  phone?: string
+  phone: string
+  idCard: string
+  email?: string
+  password: string
+  confirmPassword: string
 }
 
 export interface LoginVO {
   id: number
   username: string
   realName: string
+  nickname?: string
   role: Role
   avatar?: string
   token: string
@@ -28,8 +31,11 @@ export interface UserVO {
   id: number
   username: string
   realName: string
+  nickname?: string
   studentNo?: string
+  idCard?: string
   phone?: string
+  email?: string
   avatar?: string
   role: Role
   roleDesc?: string
@@ -44,7 +50,7 @@ export interface UserQuery extends PageQuery {
 }
 
 export interface ProfileForm {
-  realName: string
-  phone?: string
+  nickname?: string
+  email?: string
   avatar?: string
 }

@@ -95,6 +95,9 @@ public class GlobalExceptionHandler {
         if (message.contains("uk_name")) {
             return Result.error("分类名称已存在");
         }
+        if (message.contains("uk_id_card")) {
+            return Result.error(MessageConstant.ID_CARD_EXISTS);
+        }
         return Result.error("数据已存在，请勿重复提交");
     }
 

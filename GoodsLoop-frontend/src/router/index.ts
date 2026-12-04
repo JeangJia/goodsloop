@@ -34,6 +34,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '我的共享' },
       },
       {
+        path: 'profile',
+        name: 'Profile',
+        component: () => import('@/views/profile/index.vue'),
+        meta: { title: '个人信息' },
+      },
+      {
         path: 'favorites',
         name: 'Favorites',
         component: () => import('@/views/favorites/index.vue'),

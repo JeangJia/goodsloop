@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowDown,
@@ -9,6 +9,7 @@ import {
   Management,
   Menu,
   Monitor,
+  Odometer,
   SwitchButton,
   Tickets,
   User,
@@ -20,13 +21,30 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const drawerVisible = ref(false)
+const isMobile = ref(window.innerWidth <= 1024)
+let mobileQuery: MediaQueryList | null = null
+
+function syncMobile(event?: MediaQueryListEvent) {
+  isMobile.value = event ? event.matches : Boolean(mobileQuery?.matches)
+}
+
+onMounted(() => {
+  mobileQuery = window.matchMedia('(max-width: 1024px)')
+  syncMobile()
+  mobileQuery.addEventListener('change', syncMobile)
+})
+
+onBeforeUnmount(() => {
+  mobileQuery?.removeEventListener('change', syncMobile)
+})
 
 const menuItems = [
+  { path: '/dashboard', label: '工作台', icon: Odometer, hint: '待办消息与快捷入口' },
   { path: '/audit', label: '物品审核', icon: Checked, hint: '审核学生提交的闲置' },
   { path: '/records', label: '借用记录', icon: Tickets, hint: '借用与异常流水' },
   { path: '/statistics', label: '统计看板', icon: DataLine, hint: '流转数据洞察' },
-  { path: '/users', label: '用户管理', icon: User, hint: '账号与状态' },
   { path: '/categories', label: '分类管理', icon: Grid, hint: '物品分类维护' },
+  { path: '/users', label: '用户管理', icon: User, hint: '账号与状态' },
 ]
 
 const currentTitle = computed(() => (route.meta.title as string) || '管理控制台')
@@ -57,7 +75,9 @@ async function handleCommand(command: string) {
 
 <template>
   <div class="admin-shell">
-    <aside class="sidebar">
+    <el-splitter class="admin-splitter" layout="horizontal">
+      <el-splitter-panel v-if="!isMobile" size="236px" min="200px" max="360px">
+        <aside class="sidebar">
       <div class="brand">
         <span class="brand-mark">
           <el-icon :size="20"><Management /></el-icon>
@@ -93,9 +113,11 @@ async function handleCommand(command: string) {
         </a>
         <span class="version">v1.0 · 校园闲置循环</span>
       </div>
-    </aside>
+        </aside>
+      </el-splitter-panel>
 
-    <div class="main">
+      <el-splitter-panel>
+        <div class="main">
       <header class="topbar">
         <button class="mobile-menu" type="button" @click="drawerVisible = true">
           <el-icon :size="20"><Menu /></el-icon>
@@ -137,7 +159,9 @@ async function handleCommand(command: string) {
       </main>
 
       <footer class="footer">GoodsLoop Admin · 让闲置在校园里持续循环</footer>
-    </div>
+        </div>
+      </el-splitter-panel>
+    </el-splitter>
 
     <el-drawer v-model="drawerVisible" direction="ltr" size="248px" :with-header="false" class="mobile-drawer">
       <div class="drawer-brand">
@@ -163,16 +187,23 @@ async function handleCommand(command: string) {
 
 <style scoped>
 .admin-shell {
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   background:
     radial-gradient(800px 420px at 100% 0%, #eaf6f1 0%, transparent 55%),
     var(--gl-bg);
 }
 
+.admin-splitter {
+  height: 100%;
+  border: 0;
+}
+
 .sidebar {
-  position: fixed;
-  inset: 0 auto 0 0;
-  width: 236px;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
   padding: 24px 18px 20px;
   display: flex;
   flex-direction: column;
@@ -324,8 +355,9 @@ async function handleCommand(command: string) {
 }
 
 .main {
-  margin-left: 236px;
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
 }
@@ -455,10 +487,6 @@ async function handleCommand(command: string) {
 @media (max-width: 1024px) {
   .sidebar {
     display: none;
-  }
-
-  .main {
-    margin-left: 0;
   }
 
   .mobile-menu {

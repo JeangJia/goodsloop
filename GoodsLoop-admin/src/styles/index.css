@@ -150,12 +150,57 @@ img {
 }
 
 .el-dialog {
-  border-radius: 22px;
-  padding: 8px 8px 4px;
+  border-radius: 20px;
+  padding: 0;
+  overflow: hidden;
+  max-width: calc(100vw - 32px);
+}
+
+.el-dialog__header {
+  margin: 0;
+  padding: 20px 24px 14px;
+  border-bottom: 1px solid var(--gl-border);
+}
+
+.el-dialog__headerbtn {
+  top: 16px;
+  right: 16px;
 }
 
 .el-dialog__title {
+  font-size: 17px;
   font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.el-dialog__body {
+  padding: 20px 24px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.el-dialog__footer {
+  padding: 14px 24px 20px;
+  border-top: 1px solid var(--gl-border);
+}
+
+.el-message-box {
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.el-picker-panel {
+  border-radius: 14px;
+  box-shadow: var(--gl-shadow-md);
+}
+
+@media (max-width: 560px) {
+  .el-dialog__header,
+  .el-dialog__body,
+  .el-dialog__footer {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
 }
 
 .el-tag {

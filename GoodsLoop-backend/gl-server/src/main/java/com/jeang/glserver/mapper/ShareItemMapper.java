@@ -6,6 +6,7 @@ import com.jeang.glpojo.dto.ItemPageQueryDTO;
 import com.jeang.glpojo.entity.ShareItem;
 import com.jeang.glpojo.vo.ItemDetailVO;
 import com.jeang.glpojo.vo.ItemVO;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -34,4 +35,10 @@ public interface ShareItemMapper extends BaseMapper<ShareItem> {
      * 统计分类下的物品数量（包含逻辑删除的记录，用于外键删除保护）
      */
     Long countByCategoryIdIncludeDeleted(@Param("categoryId") Long categoryId);
+
+    /**
+     * 注销账号时物理删除用户名下物品，避免逻辑删除残留触发外键约束
+     */
+    @Delete("DELETE FROM share_item WHERE owner_id = #{ownerId}")
+    int deleteByOwnerIdPhysically(@Param("ownerId") Long ownerId);
 }

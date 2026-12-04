@@ -25,7 +25,8 @@ const reserveVisible = ref(false)
 const editVisible = ref(false)
 const submitting = ref(false)
 const favoriteLoading = ref(false)
-const range = ref<string[]>([])
+const startTime = ref('')
+const endTime = ref('')
 const remark = ref('')
 
 const isOwner = computed(() => detail.value?.ownerId === userStore.profile?.id)
@@ -34,38 +35,36 @@ const canReserve = computed(
   () => (detail.value?.status === 1 || detail.value?.status === 2) && !isOwner.value,
 )
 const showImage = computed(() => Boolean(detail.value?.coverImage) && !imageError.value)
-const shortcuts = [
-  {
-    text: '3 天',
-    value: () => {
-      const start = new Date()
-      const end = new Date()
-      end.setDate(end.getDate() + 3)
-      return [start, end]
-    },
-  },
-  {
-    text: '7 天',
-    value: () => {
-      const start = new Date()
-      const end = new Date()
-      end.setDate(end.getDate() + 7)
-      return [start, end]
-    },
-  },
-  {
-    text: '14 天',
-    value: () => {
-      const start = new Date()
-      const end = new Date()
-      end.setDate(end.getDate() + 14)
-      return [start, end]
-    },
-  },
-]
+const quickRanges = [3, 7, 14]
+
+function pad(value: number) {
+  return String(value).padStart(2, '0')
+}
+
+function toPickerValue(date: Date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function nextAvailableStart() {
+  const date = new Date()
+  date.setSeconds(0, 0)
+  const minutes = date.getMinutes()
+  date.setMinutes(minutes < 30 ? 30 : 60)
+  return date
+}
+
+function applyDays(days: number) {
+  const start = nextAvailableStart()
+  const end = new Date(start)
+  end.setDate(end.getDate() + days)
+  startTime.value = toPickerValue(start)
+  endTime.value = toPickerValue(end)
+}
 
 function disabledDate(date: Date) {
-  return date.getTime() < Date.now() - 24 * 60 * 60 * 1000
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return date.getTime() < today.getTime()
 }
 
 async function load() {
@@ -81,7 +80,7 @@ async function load() {
 }
 
 function openReserve() {
-  range.value = []
+  applyDays(3)
   remark.value = ''
   reserveVisible.value = true
 }
@@ -107,17 +106,30 @@ async function toggleFavorite() {
 }
 
 async function submitReserve() {
-  const [startTime, endTime] = range.value ?? []
-  if (!startTime || !endTime) {
+  if (!startTime.value || !endTime.value) {
     ElMessage.warning('请选择预约时段')
+    return
+  }
+  const start = new Date(startTime.value.replace(' ', 'T'))
+  const end = new Date(endTime.value.replace(' ', 'T'))
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    ElMessage.warning('预约时间格式不正确')
+    return
+  }
+  if (start.getTime() < Date.now() - 30_000) {
+    ElMessage.warning('开始时间不能早于当前时间')
+    return
+  }
+  if (end.getTime() <= start.getTime()) {
+    ElMessage.warning('结束时间必须晚于开始时间')
     return
   }
   submitting.value = true
   try {
     await reserveApi({
       itemId: itemId.value,
-      startTime,
-      endTime,
+      startTime: startTime.value,
+      endTime: endTime.value,
       remark: remark.value || undefined,
     })
     ElMessage.success('预约已提交，等待物主确认借出')
@@ -304,18 +316,40 @@ watch(() => route.params.id, load)
 
         <el-form label-position="top">
           <el-form-item label="借用时段" required>
-            <el-date-picker
-              v-model="range"
-              type="datetimerange"
-              range-separator="至"
-              start-placeholder="开始时间"
-              end-placeholder="结束时间"
-              value-format="YYYY-MM-DD HH:mm"
-              format="YYYY-MM-DD HH:mm"
-              :shortcuts="shortcuts"
-              :disabled-date="disabledDate"
-              style="width: 100%"
-            />
+            <div class="time-range">
+              <el-date-picker
+                v-model="startTime"
+                type="datetime"
+                placeholder="开始时间"
+                value-format="YYYY-MM-DD HH:mm"
+                format="YYYY-MM-DD HH:mm"
+                :disabled-date="disabledDate"
+                popper-class="gl-datetime-popper"
+                style="width: 100%"
+              />
+              <span class="time-separator">至</span>
+              <el-date-picker
+                v-model="endTime"
+                type="datetime"
+                placeholder="结束时间"
+                value-format="YYYY-MM-DD HH:mm"
+                format="YYYY-MM-DD HH:mm"
+                :disabled-date="disabledDate"
+                popper-class="gl-datetime-popper"
+                style="width: 100%"
+              />
+            </div>
+            <div class="quick-ranges">
+              <span>快捷选择</span>
+              <button
+                v-for="days in quickRanges"
+                :key="days"
+                type="button"
+                @click="applyDays(days)"
+              >
+                {{ days }} 天
+              </button>
+            </div>
           </el-form-item>
           <el-form-item label="备注">
             <el-input v-model="remark" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="用途、联系人等（选填）" />
@@ -612,6 +646,44 @@ watch(() => route.params.id, load)
 .reserve-head span {
   color: var(--gl-text-2);
   font-size: 12px;
+}
+
+.time-range {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.time-separator {
+  color: var(--gl-muted);
+  font-size: 12px;
+}
+
+.quick-ranges {
+  width: 100%;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gl-muted);
+  font-size: 11px;
+}
+
+.quick-ranges button {
+  border: 1px solid var(--gl-border);
+  background: #fff;
+  color: var(--gl-text-2);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.quick-ranges button:hover {
+  color: var(--gl-primary-dark);
+  border-color: rgba(14, 159, 110, 0.4);
 }
 
 .conflict-hint {

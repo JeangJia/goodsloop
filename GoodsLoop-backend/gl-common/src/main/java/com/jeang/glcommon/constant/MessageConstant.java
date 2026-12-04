@@ -10,6 +10,7 @@ public class MessageConstant {
     public static final String PASSWORD_ERROR = "密码错误";
     public static final String ACCOUNT_LOCKED = "账号已被禁用，请联系管理员";
     public static final String USERNAME_EXISTS = "用户名已存在";
+    public static final String ID_CARD_EXISTS = "该身份证号已注册";
     public static final String PASSWORD_NOT_MATCH = "两次输入的密码不一致";
     public static final String UNKNOWN_ERROR = "系统繁忙，请稍后重试";
     public static final String DATA_REFERENCED = "数据已被其他记录引用，无法删除或修改";

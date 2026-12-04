@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useRoute } from 'vue-router'
 import { View } from '@element-plus/icons-vue'
 import { lendBorrowApi, pageAllBorrowsApi, returnBorrowApi } from '@/api/borrow'
 import { handleAbnormalApi, pageAllAbnormalApi } from '@/api/abnormal'
@@ -11,7 +12,18 @@ import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
-const activeTab = ref<'borrow' | 'abnormal'>('borrow')
+const route = useRoute()
+
+function queryNumber(value: unknown, fallback: number | '' = ''): number | '' {
+  const raw = Array.isArray(value) ? value[0] : value
+  if (raw === undefined || raw === null || raw === '') {
+    return fallback
+  }
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) ? parsed : fallback
+}
+
+const activeTab = ref<'borrow' | 'abnormal'>(route.query.tab === 'abnormal' ? 'abnormal' : 'borrow')
 
 const borrowLoading = ref(false)
 const borrows = ref<BorrowRecord[]>([])
@@ -20,7 +32,7 @@ const borrowQuery = reactive<BorrowQuery>({
   page: 1,
   pageSize: 10,
   keyword: '',
-  status: '',
+  status: queryNumber(route.query.status),
 })
 const dateRange = ref<string[]>([])
 const detailVisible = ref(false)
@@ -34,7 +46,7 @@ const abnormalQuery = reactive<AbnormalQuery>({
   pageSize: 10,
   keyword: '',
   type: '',
-  handleStatus: '',
+  handleStatus: queryNumber(route.query.handleStatus),
 })
 const handleVisible = ref(false)
 const handleRemark = ref('')

@@ -31,13 +31,15 @@ public class CategoryServiceImpl implements CategoryService {
     public List<ItemCategory> listEnabled() {
         return categoryMapper.selectList(Wrappers.<ItemCategory>lambdaQuery()
                 .eq(ItemCategory::getStatus, 1)
-                .orderByAsc(ItemCategory::getSort));
+                .orderByAsc(ItemCategory::getSort)
+                .orderByAsc(ItemCategory::getId));
     }
 
     @Override
     public List<ItemCategory> listAll() {
         return categoryMapper.selectList(Wrappers.<ItemCategory>lambdaQuery()
-                .orderByAsc(ItemCategory::getSort));
+                .orderByAsc(ItemCategory::getSort)
+                .orderByAsc(ItemCategory::getId));
     }
 
     @Override
@@ -49,7 +51,7 @@ public class CategoryServiceImpl implements CategoryService {
                 .name(categoryDTO.getName())
                 .icon(categoryDTO.getIcon())
                 .sort(categoryDTO.getSort() == null ? 0 : categoryDTO.getSort())
-                .status(1)
+                .status(categoryDTO.getStatus() == null ? 1 : categoryDTO.getStatus())
                 .createTime(now)
                 .updateTime(now)
                 .build();
@@ -73,6 +75,7 @@ public class CategoryServiceImpl implements CategoryService {
                 .name(categoryDTO.getName())
                 .icon(categoryDTO.getIcon())
                 .sort(categoryDTO.getSort() == null ? existing.getSort() : categoryDTO.getSort())
+                .status(categoryDTO.getStatus() == null ? existing.getStatus() : categoryDTO.getStatus())
                 .updateTime(LocalDateTime.now())
                 .build();
         categoryMapper.updateById(update);

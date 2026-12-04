@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { confirmAction } from '@/utils/dialog'
-import { ArrowDown, Bell, Collection, Compass, Menu, Plus, Star } from '@element-plus/icons-vue'
+import { ArrowDown, Bell, Collection, Compass, Menu, Plus, Star, User } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useNotificationStore } from '@/stores/notification'
@@ -174,6 +174,9 @@ async function handleCommand(command: string) {
           </button>
           <template #dropdown>
             <el-dropdown-menu>
+              <el-dropdown-item command="/profile">
+                <el-icon><User /></el-icon>个人信息
+              </el-dropdown-item>
               <el-dropdown-item command="/mine">
                 <el-icon><Collection /></el-icon>我的共享
               </el-dropdown-item>

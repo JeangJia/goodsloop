@@ -6,7 +6,7 @@ export function loginApi(data: LoginForm) {
 }
 
 export function registerApi(data: RegisterForm) {
-  return http.post<LoginVO>('/user/auth/register', data)
+  return http.post<void>('/user/auth/register', data)
 }
 
 export function getMeApi() {
@@ -23,4 +23,8 @@ export function updateProfileApi(data: ProfileForm) {
 
 export function changePasswordApi(data: { oldPassword: string; newPassword: string }) {
   return http.put<void>('/user/auth/password', data)
+}
+
+export function deleteAccountApi(data: { password: string }) {
+  return http.del<void>('/user/auth/account', data)
 }

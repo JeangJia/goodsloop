@@ -29,7 +29,7 @@ async function submit() {
     await userStore.login({ ...form })
     ElMessage.success(`欢迎回来，${userStore.displayName}`)
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-    router.push(redirect || '/audit')
+    router.push(redirect || '/dashboard')
   } finally {
     submitting.value = false
   }

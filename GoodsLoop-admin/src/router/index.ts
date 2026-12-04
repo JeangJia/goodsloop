@@ -13,8 +13,14 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/',
     component: () => import('@/layout/index.vue'),
-    redirect: '/audit',
+    redirect: '/dashboard',
     children: [
+      {
+        path: 'dashboard',
+        name: 'AdminDashboard',
+        component: () => import('@/views/dashboard.vue'),
+        meta: { title: '工作台' },
+      },
       {
         path: 'audit',
         name: 'AdminAudit',
@@ -49,7 +55,7 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/audit',
+    redirect: '/dashboard',
   },
 ]
 
@@ -65,7 +71,7 @@ router.beforeEach(async (to) => {
 
   if (to.meta.public) {
     if (userStore.token && to.path === '/login') {
-      return { path: '/audit' }
+      return { path: '/dashboard' }
     }
     return true
   }

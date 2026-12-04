@@ -2,6 +2,7 @@ package com.jeang.glserver.service;
 
 import com.jeang.glcommon.result.PageResult;
 import com.jeang.glpojo.dto.ChangePasswordDTO;
+import com.jeang.glpojo.dto.DeleteAccountDTO;
 import com.jeang.glpojo.dto.LoginDTO;
 import com.jeang.glpojo.dto.RegisterDTO;
 import com.jeang.glpojo.dto.UserPageQueryDTO;
@@ -25,9 +26,9 @@ public interface UserService {
     LoginVO adminLogin(LoginDTO loginDTO);
 
     /**
-     * 学生注册并自动登录
+     * 学生注册，注册成功后由用户重新登录
      */
-    LoginVO register(RegisterDTO registerDTO);
+    void register(RegisterDTO registerDTO);
 
     /**
      * 查询当前登录用户
@@ -63,4 +64,9 @@ public interface UserService {
      * 修改登录密码
      */
     void changePassword(ChangePasswordDTO passwordDTO);
+
+    /**
+     * 注销当前账号并删除关联业务数据
+     */
+    void deleteAccount(DeleteAccountDTO accountDTO);
 }

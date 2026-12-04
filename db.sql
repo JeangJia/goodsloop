@@ -28,8 +28,11 @@ CREATE TABLE `sys_user` (
     `username`    VARCHAR(50)  NOT NULL COMMENT '登录账号',
     `password`    VARCHAR(64)  NOT NULL COMMENT '密码（MD5）',
     `real_name`   VARCHAR(50)  NOT NULL COMMENT '真实姓名',
+    `nickname`    VARCHAR(50)  DEFAULT NULL COMMENT '昵称',
     `student_no`  VARCHAR(30)  DEFAULT NULL COMMENT '学号',
+    `id_card`     VARCHAR(18)  DEFAULT NULL COMMENT '身份证号',
     `phone`       VARCHAR(20)  DEFAULT NULL COMMENT '手机号',
+    `email`       VARCHAR(100) DEFAULT NULL COMMENT '邮箱',
     `avatar`      VARCHAR(255) DEFAULT NULL COMMENT '头像地址',
     `role`        VARCHAR(20)  NOT NULL DEFAULT 'STUDENT' COMMENT '角色：STUDENT-学生，ADMIN-管理员',
     `status`        TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1-正常，0-禁用',
@@ -38,6 +41,7 @@ CREATE TABLE `sys_user` (
     `update_time` DATETIME     NOT NULL COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_username` (`username`),
+    UNIQUE KEY `uk_id_card` (`id_card`),
     KEY `idx_role` (`role`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '用户表';
 
@@ -174,12 +178,12 @@ CREATE TABLE `user_notification` (
 -- 初始密码均为 123456，MD5：e10adc3949ba59abbe56e057f20f883e
 -- 当前时间基准：2026-12
 -- -------------------------------------------------------------
-INSERT INTO `sys_user` (`id`, `username`, `password`, `real_name`, `student_no`, `phone`, `avatar`, `role`, `status`, `create_time`, `update_time`) VALUES
-(1, 'admin', 'e10adc3949ba59abbe56e057f20f883e', '系统管理员', NULL, '13800000001', NULL, 'ADMIN', 1, '2026-06-01 09:00:00', '2026-06-01 09:00:00'),
-(2, 'lisiyuan', 'e10adc3949ba59abbe56e057f20f883e', '李思远', '2021001', '13800000002', NULL, 'STUDENT', 1, '2026-06-02 10:12:00', '2026-06-02 10:12:00'),
-(3, 'wangyutong', 'e10adc3949ba59abbe56e057f20f883e', '王雨桐', '2021002', '13800000003', NULL, 'STUDENT', 1, '2026-06-03 11:20:00', '2026-06-03 11:20:00'),
-(4, 'chenhaoran', 'e10adc3949ba59abbe56e057f20f883e', '陈浩然', '2021003', '13800000004', NULL, 'STUDENT', 1, '2026-06-04 14:05:00', '2026-06-04 14:05:00'),
-(5, 'zhaomin', 'e10adc3949ba59abbe56e057f20f883e', '赵敏', '2021004', '13800000005', NULL, 'STUDENT', 1, '2026-06-05 16:40:00', '2026-06-05 16:40:00');
+INSERT INTO `sys_user` (`id`, `username`, `password`, `real_name`, `nickname`, `student_no`, `id_card`, `phone`, `email`, `avatar`, `role`, `status`, `create_time`, `update_time`) VALUES
+(1, 'admin', 'e10adc3949ba59abbe56e057f20f883e', '系统管理员', '管理员', NULL, '110101198001011234', '13800000001', 'admin@campus.edu', NULL, 'ADMIN', 1, '2026-06-01 09:00:00', '2026-06-01 09:00:00'),
+(2, 'lisiyuan', 'e10adc3949ba59abbe56e057f20f883e', '李思远', '思远', '2021001', '110101200101011235', '13800000002', 'lisiyuan@campus.edu', NULL, 'STUDENT', 1, '2026-06-02 10:12:00', '2026-06-02 10:12:00'),
+(3, 'wangyutong', 'e10adc3949ba59abbe56e057f20f883e', '王雨桐', '雨桐', '2021002', '110101200102021236', '13800000003', 'wangyutong@campus.edu', NULL, 'STUDENT', 1, '2026-06-03 11:20:00', '2026-06-03 11:20:00'),
+(4, 'chenhaoran', 'e10adc3949ba59abbe56e057f20f883e', '陈浩然', '浩然', '2021003', '110101200103031237', '13800000004', 'chenhaoran@campus.edu', NULL, 'STUDENT', 1, '2026-06-04 14:05:00', '2026-06-04 14:05:00'),
+(5, 'zhaomin', 'e10adc3949ba59abbe56e057f20f883e', '赵敏', '小敏', '2021004', '110101200104041238', '13800000005', 'zhaomin@campus.edu', NULL, 'STUDENT', 1, '2026-06-05 16:40:00', '2026-06-05 16:40:00');
 
 INSERT INTO `item_category` (`id`, `name`, `icon`, `sort`, `status`, `create_time`, `update_time`) VALUES
 (1, '数码设备', 'Camera', 1, 1, '2026-06-01 09:00:00', '2026-06-01 09:00:00'),
@@ -231,9 +235,9 @@ INSERT INTO `user_notification` (`id`, `user_id`, `type`, `title`, `content`, `r
 (1, 2, 'ITEM_AUDIT', '物品审核通过', '你发布的《索尼 A7M3 微单相机》已通过审核，现已上架。', 'ITEM', 1, 1, '2026-11-01 10:00:00', '2026-11-01 10:05:00'),
 (2, 2, 'RESERVATION_CREATED', '收到新的借用预约', '有同学预约了《Kindle Paperwhite 4》，时段 12-10 09:00 至 12-15 18:00，请及时处理。', 'BORROW', 8, 0, '2026-12-02 09:30:00', '2026-12-02 09:30:00'),
 (3, 3, 'BORROW_LENT', '物品已借出', '物主已确认《佳能 50mm f/1.8 定焦镜头》借出，请按约定时间归还。', 'BORROW', 1, 0, '2026-11-28 09:05:00', '2026-11-28 09:05:00'),
-(4, 3, 'ABNORMAL_HANDLED', '异常已处理', '你登记的异常已处理：借用人赔付 30 元，双方已确认。', 'ABNORMAL', 1, 1, '2026-10-13 09:00:00', '2026-10-13 09:00:00'),
+(4, 4, 'ABNORMAL_HANDLED', '异常已处理', '你登记的异常已处理：借用人赔付 30 元，双方已确认。', 'ABNORMAL', 1, 1, '2026-10-13 09:00:00', '2026-10-13 09:00:00'),
 (5, 5, 'ABNORMAL_REPORTED', '借用异常已登记', '《电路实验工具箱》的借用记录出现逾期异常，请关注归还进度。', 'ABNORMAL', 2, 0, '2026-11-21 09:00:00', '2026-11-21 09:00:00'),
-(6, 2, 'OVERDUE', '借用已逾期', '你出借的《电路实验工具箱》已超过约定归还时间，请及时联系借用人。', 'BORROW', 6, 0, '2026-11-21 09:00:00', '2026-11-21 09:00:00'),
+(6, 2, 'OVERDUE', '借用已逾期', '你借用的《电路实验工具箱》已超过约定归还时间，请尽快归还。', 'BORROW', 6, 0, '2026-11-21 09:00:00', '2026-11-21 09:00:00'),
 (7, 4, 'RESERVATION_CREATED', '收到新的借用预约', '有同学预约了《尤尼克斯羽毛球拍双拍套装》，时段 12-08 14:00 至 12-09 18:00。', 'BORROW', 9, 0, '2026-12-02 21:00:00', '2026-12-02 21:00:00');
 
 SET FOREIGN_KEY_CHECKS = 1;

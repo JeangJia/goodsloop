@@ -25,8 +25,9 @@ const registerForm = reactive({
   password: '',
   confirmPassword: '',
   realName: '',
-  studentNo: '',
   phone: '',
+  idCard: '',
+  email: '',
 })
 
 const loginRules: FormRules = {
@@ -61,11 +62,15 @@ const registerRules: FormRules = {
     },
   ],
   realName: [{ required: true, message: '请输入真实姓名', trigger: 'blur' }],
-  studentNo: [
-    { required: true, message: '请输入学号', trigger: 'blur' },
-    { pattern: /^\d{6,20}$/, message: '学号需为 6-20 位数字', trigger: 'blur' },
+  phone: [
+    { required: true, message: '请输入手机号', trigger: 'blur' },
+    { pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' },
   ],
-  phone: [{ pattern: /^$|^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }],
+  idCard: [
+    { required: true, message: '请输入身份证号', trigger: 'blur' },
+    { pattern: /^\d{17}[\dXx]$/, message: '身份证号格式不正确', trigger: 'blur' },
+  ],
+  email: [{ type: 'email', message: '邮箱格式不正确', trigger: 'blur' }],
 }
 
 function goAfterLogin() {
@@ -102,12 +107,17 @@ async function submitRegister() {
     await userStore.register({
       username: registerForm.username,
       password: registerForm.password,
+      confirmPassword: registerForm.confirmPassword,
       realName: registerForm.realName,
-      studentNo: registerForm.studentNo,
-      phone: registerForm.phone || undefined,
+      phone: registerForm.phone,
+      idCard: registerForm.idCard,
+      email: registerForm.email || undefined,
     })
-    ElMessage.success('注册成功，欢迎加入 GoodsLoop')
-    router.push('/items')
+    ElMessage.success('注册成功，请使用新账号登录')
+    loginForm.username = registerForm.username
+    loginForm.password = ''
+    mode.value = 'login'
+    registerRef.value?.resetFields()
   } finally {
     submitting.value = false
   }
@@ -202,7 +212,7 @@ async function submitRegister() {
           <div v-else key="register">
             <div class="form-head">
               <h2>加入循环</h2>
-              <p>注册学生账号，开始共享你的闲置</p>
+              <p>注册学生账号，完成后使用新账号登录</p>
             </div>
 
             <el-form
@@ -214,35 +224,45 @@ async function submitRegister() {
             >
               <div class="two-cols">
                 <el-form-item label="用户名" prop="username">
-                  <el-input v-model="registerForm.username" placeholder="登录账号" />
+                  <el-input v-model="registerForm.username" autocomplete="username" placeholder="登录账号" />
                 </el-form-item>
                 <el-form-item label="真实姓名" prop="realName">
-                  <el-input v-model="registerForm.realName" placeholder="姓名" />
+                  <el-input v-model="registerForm.realName" autocomplete="name" placeholder="姓名" />
                 </el-form-item>
               </div>
               <div class="two-cols">
-                <el-form-item label="学号" prop="studentNo">
-                  <el-input v-model="registerForm.studentNo" placeholder="学号" />
-                </el-form-item>
                 <el-form-item label="手机号" prop="phone">
-                  <el-input v-model="registerForm.phone" placeholder="选填" />
+                  <el-input v-model="registerForm.phone" maxlength="11" autocomplete="tel" placeholder="用于联系" />
+                </el-form-item>
+                <el-form-item label="身份证号" prop="idCard">
+                  <el-input v-model="registerForm.idCard" maxlength="18" autocomplete="off" placeholder="18 位身份证号" />
                 </el-form-item>
               </div>
               <div class="two-cols">
                 <el-form-item label="密码" prop="password">
-                  <el-input v-model="registerForm.password" type="password" show-password placeholder="6-20 位" />
+                  <el-input
+                    v-model="registerForm.password"
+                    type="password"
+                    show-password
+                    autocomplete="new-password"
+                    placeholder="6-20 位"
+                  />
                 </el-form-item>
                 <el-form-item label="确认密码" prop="confirmPassword">
                   <el-input
                     v-model="registerForm.confirmPassword"
                     type="password"
                     show-password
+                    autocomplete="new-password"
                     placeholder="再次输入"
                   />
                 </el-form-item>
               </div>
+              <el-form-item label="邮箱（选填）" prop="email">
+                <el-input v-model="registerForm.email" autocomplete="email" placeholder="选填，用于接收借还通知" />
+              </el-form-item>
               <el-button type="primary" class="submit" :loading="submitting" @click="submitRegister">
-                注册并登录
+                注册账号
               </el-button>
             </el-form>
           </div>

@@ -54,8 +54,8 @@ export const http = {
   put<T>(url: string, data?: unknown, params?: object) {
     return service.put<unknown, T>(url, data, { params })
   },
-  del<T>(url: string) {
-    return service.delete<unknown, T>(url)
+  del<T>(url: string, data?: unknown) {
+    return service.delete<unknown, T>(url, { data })
   },
 }
 

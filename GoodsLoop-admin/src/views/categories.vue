@@ -18,12 +18,14 @@ const loading = ref(false)
 const list = ref<Category[]>([])
 const dialogVisible = ref(false)
 const submitting = ref(false)
+const statusUpdatingId = ref<number | null>(null)
 const formRef = ref<FormInstance>()
 
 const form = reactive<CategoryForm>({
   name: '',
   icon: '',
   sort: 0,
+  status: 1,
 })
 
 const rules: FormRules<CategoryForm> = {
@@ -44,6 +46,7 @@ function openCreate() {
   form.name = ''
   form.icon = ''
   form.sort = list.value.length + 1
+  form.status = 1
   dialogVisible.value = true
   formRef.value?.clearValidate()
 }
@@ -53,8 +56,30 @@ function openEdit(row: Category) {
   form.name = row.name
   form.icon = row.icon ?? ''
   form.sort = row.sort
+  form.status = row.status
   dialogVisible.value = true
   formRef.value?.clearValidate()
+}
+
+async function toggleStatus(row: Category, enabled: boolean) {
+  const nextStatus = enabled ? 1 : 0
+  if (row.status === nextStatus) {
+    return
+  }
+  statusUpdatingId.value = row.id
+  try {
+    await updateCategoryApi({
+      id: row.id,
+      name: row.name,
+      icon: row.icon ?? '',
+      sort: row.sort,
+      status: nextStatus,
+    })
+    row.status = nextStatus
+    ElMessage.success(nextStatus === 1 ? '分类已启用' : '分类已停用')
+  } finally {
+    statusUpdatingId.value = null
+  }
 }
 
 async function submit() {
@@ -111,8 +136,28 @@ onMounted(load)
           <el-icon :size="20"><component :is="category.icon || 'Grid'" /></el-icon>
         </div>
         <div class="category-main">
-          <h3>{{ category.name }}</h3>
-          <span>排序 {{ category.sort }} · {{ category.status === 1 ? '启用中' : '已停用' }}</span>
+          <div class="category-title">
+            <h3>{{ category.name }}</h3>
+            <el-tag
+              :type="category.status === 1 ? 'success' : 'info'"
+              effect="light"
+              round
+              size="small"
+            >
+              {{ category.status === 1 ? '启用' : '停用' }}
+            </el-tag>
+          </div>
+          <span>排序号 {{ category.sort }}</span>
+        </div>
+        <div class="category-status">
+          <el-switch
+            :model-value="category.status === 1"
+            :loading="statusUpdatingId === category.id"
+            inline-prompt
+            active-text="启用"
+            inactive-text="停用"
+            @change="toggleStatus(category, Boolean($event))"
+          />
         </div>
         <div class="category-actions">
           <el-button size="small" text @click="openEdit(category)">编辑</el-button>
@@ -137,6 +182,12 @@ onMounted(load)
         <el-form-item label="排序号">
           <el-input-number v-model="form.sort" :min="0" :max="999" style="width: 100%" />
         </el-form-item>
+        <el-form-item label="状态">
+          <el-radio-group v-model="form.status">
+            <el-radio :value="1">启用</el-radio>
+            <el-radio :value="0">停用</el-radio>
+          </el-radio-group>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -148,22 +199,24 @@ onMounted(load)
 
 <style scoped>
 .category-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-height: 120px;
 }
 
 .category-card {
+  width: 100%;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 14px;
-  padding: 16px 18px;
+  padding: 15px 18px;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .category-card:hover {
-  transform: translateY(-3px);
+  transform: translateX(3px);
   box-shadow: var(--gl-shadow-md);
 }
 
@@ -180,7 +233,14 @@ onMounted(load)
 
 .category-main {
   flex: 1;
-  min-width: 0;
+  min-width: 180px;
+}
+
+.category-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .category-main h3 {
@@ -193,21 +253,16 @@ onMounted(load)
   font-size: 11px;
 }
 
+.category-status {
+  flex-shrink: 0;
+}
+
 .category-actions {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
-@media (max-width: 1000px) {
-  .category-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
 
-@media (max-width: 640px) {
-  .category-grid {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

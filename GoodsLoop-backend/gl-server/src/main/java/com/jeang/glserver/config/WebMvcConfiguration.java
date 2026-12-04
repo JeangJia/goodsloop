@@ -1,6 +1,11 @@
 package com.jeang.glserver.config;
 
-import com.jeang.glcommon.json.JacksonObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateDeserializer;
+import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
+import com.fasterxml.jackson.datatype.jsr310.deser.LocalTimeDeserializer;
+import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer;
+import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
+import com.fasterxml.jackson.datatype.jsr310.ser.LocalTimeSerializer;
 import com.jeang.glcommon.properties.UploadProperties;
 import com.jeang.glserver.interceptor.AdminRoleInterceptor;
 import com.jeang.glserver.interceptor.JwtTokenInterceptor;
@@ -9,17 +14,19 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.converter.HttpMessageConverter;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.nio.file.Paths;
-import java.util.List;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 /**
  * 配置类，注册 web 层相关组件
@@ -82,13 +89,23 @@ public class WebMvcConfiguration implements WebMvcConfigurer {
     }
 
     /**
-     * 统一时间格式
+     * 统一时间格式。
+     * 只定制 Jackson 的序列化器，不替换 HTTP 转换器；
+     * 否则 springdoc 返回的 byte[] 会被 Jackson 转成 Base64 字符串，导致 doc.html 无接口。
      */
-    @Override
-    public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
-        MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
-        converter.setObjectMapper(new JacksonObjectMapper());
-        converters.add(0, converter);
+    @Bean
+    public Jackson2ObjectMapperBuilderCustomizer jacksonCustomizer() {
+        DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+        DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+        DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss");
+        return builder -> {
+            builder.serializerByType(LocalDateTime.class, new LocalDateTimeSerializer(dateTimeFormatter));
+            builder.serializerByType(LocalDate.class, new LocalDateSerializer(dateFormatter));
+            builder.serializerByType(LocalTime.class, new LocalTimeSerializer(timeFormatter));
+            builder.deserializerByType(LocalDateTime.class, new LocalDateTimeDeserializer(dateTimeFormatter));
+            builder.deserializerByType(LocalDate.class, new LocalDateDeserializer(dateFormatter));
+            builder.deserializerByType(LocalTime.class, new LocalTimeDeserializer(timeFormatter));
+        };
     }
 
     /**

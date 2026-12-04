@@ -1,7 +1,14 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { getMeApi, loginApi, logoutApi, registerApi } from '@/api/auth'
-import type { LoginForm, LoginVO, RegisterForm, UserVO } from '@/types/user'
+import {
+  deleteAccountApi,
+  getMeApi,
+  loginApi,
+  logoutApi,
+  registerApi,
+  updateProfileApi,
+} from '@/api/auth'
+import type { LoginForm, LoginVO, ProfileForm, RegisterForm, UserVO } from '@/types/user'
 import { clearToken, getToken, setToken } from '@/utils/auth'
 
 const USER_KEY = 'goodsloop_user'
@@ -23,7 +30,9 @@ export const useUserStore = defineStore('user', () => {
   const profile = ref<UserVO | null>(loadUser())
 
   const isAdmin = computed(() => profile.value?.role === 'ADMIN')
-  const displayName = computed(() => profile.value?.realName || profile.value?.username || '同学')
+  const displayName = computed(
+    () => profile.value?.nickname || profile.value?.realName || profile.value?.username || '同学',
+  )
 
   function persist(user: UserVO | null) {
     profile.value = user
@@ -42,6 +51,7 @@ export const useUserStore = defineStore('user', () => {
       id: data.id,
       username: data.username,
       realName: data.realName,
+      nickname: data.nickname,
       role: data.role,
       avatar: data.avatar,
       status: 1,
@@ -51,25 +61,26 @@ export const useUserStore = defineStore('user', () => {
   }
 
   async function register(form: RegisterForm) {
-    const data: LoginVO = await registerApi(form)
-    token.value = data.token
-    setToken(data.token)
-    persist({
-      id: data.id,
-      username: data.username,
-      realName: data.realName,
-      role: data.role,
-      avatar: data.avatar,
-      status: 1,
-    })
-    await fetchMe()
-    return data
+    // 注册只创建账号，不自动保存登录态；注册完成后回到登录页
+    return registerApi(form)
+  }
+
+  async function updateProfile(form: ProfileForm) {
+    const user = await updateProfileApi(form)
+    persist(user)
+    return user
   }
 
   async function fetchMe() {
     const user = await getMeApi()
     persist(user)
     return user
+  }
+
+  async function deleteAccount(password: string) {
+    await deleteAccountApi({ password })
+    // 账号已从服务端删除，不能再调用注销接口，只清理本地登录态
+    await logout(false)
   }
 
   async function logout(revoke = true) {
@@ -86,5 +97,16 @@ export const useUserStore = defineStore('user', () => {
     persist(null)
   }
 
-  return { token, profile, isAdmin, displayName, login, register, fetchMe, logout }
+  return {
+    token,
+    profile,
+    isAdmin,
+    displayName,
+    login,
+    register,
+    fetchMe,
+    updateProfile,
+    deleteAccount,
+    logout,
+  }
 })

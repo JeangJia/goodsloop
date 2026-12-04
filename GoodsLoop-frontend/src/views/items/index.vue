@@ -15,6 +15,18 @@ const items = ref<ItemVO[]>([])
 const total = ref(0)
 const overview = ref<StatOverview | null>(null)
 
+function floatingStyle(): Record<string, string> {
+  const duration = 5.5 + Math.random() * 4
+  return {
+    animationDuration: `${duration.toFixed(2)}s`,
+    animationDelay: `${(-Math.random() * duration).toFixed(2)}s`,
+    '--float-distance': `${Math.round(6 + Math.random() * 10)}px`,
+  }
+}
+
+const mainFloatStyle = floatingStyle()
+const subFloatStyle = floatingStyle()
+
 const query = reactive<ItemQuery>({
   page: 1,
   pageSize: 9,
@@ -118,13 +130,13 @@ onMounted(() => {
       <div class="hero-art">
         <div class="art-ring ring-1"></div>
         <div class="art-ring ring-2"></div>
-        <div class="art-card art-main">
+        <div class="art-card art-main" :style="mainFloatStyle">
           <el-icon :size="26"><Camera /></el-icon>
           <strong>索尼 A7M3</strong>
           <span>数码设备 · 押金 ¥300</span>
           <em>可借</em>
         </div>
-        <div class="art-card art-sub">
+        <div class="art-card art-sub" :style="subFloatStyle">
           <el-icon :size="20"><Reading /></el-icon>
           <strong>教材循环</strong>
           <span>借期自由 · 免费</span>
@@ -354,6 +366,21 @@ onMounted(() => {
   box-shadow: 0 18px 40px rgba(16, 35, 28, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.8);
   animation: float 7s ease-in-out infinite;
+  will-change: transform;
+}
+
+.art-card:hover {
+  animation-play-state: paused;
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(calc(var(--float-distance, 9px) * -1));
+  }
 }
 
 .art-card .el-icon {

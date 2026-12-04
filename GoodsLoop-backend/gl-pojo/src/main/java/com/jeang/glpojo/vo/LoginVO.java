@@ -21,6 +21,8 @@ public class LoginVO implements Serializable {
 
     private String realName;
 
+    private String nickname;
+
     private String role;
 
     private String avatar;

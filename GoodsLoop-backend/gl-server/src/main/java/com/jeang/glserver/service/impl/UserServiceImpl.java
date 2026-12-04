@@ -5,7 +5,9 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.jeang.glcommon.constant.JwtClaimsConstant;
 import com.jeang.glcommon.constant.MessageConstant;
+import com.jeang.glcommon.constant.NotificationRelatedType;
 import com.jeang.glcommon.context.BaseContext;
+import com.jeang.glcommon.enumeration.ItemStatus;
 import com.jeang.glcommon.enumeration.UserRole;
 import com.jeang.glcommon.exception.AccountLockedException;
 import com.jeang.glcommon.exception.AccountNotFoundException;
@@ -17,14 +19,25 @@ import com.jeang.glcommon.utils.DigestUtil;
 import com.jeang.glcommon.utils.JwtUtil;
 import com.jeang.glcommon.utils.PageUtil;
 import com.jeang.glpojo.dto.ChangePasswordDTO;
+import com.jeang.glpojo.dto.DeleteAccountDTO;
 import com.jeang.glpojo.dto.LoginDTO;
 import com.jeang.glpojo.dto.RegisterDTO;
 import com.jeang.glpojo.dto.UserPageQueryDTO;
 import com.jeang.glpojo.dto.UserProfileDTO;
+import com.jeang.glpojo.entity.AbnormalRecord;
+import com.jeang.glpojo.entity.BorrowRecord;
+import com.jeang.glpojo.entity.ItemFavorite;
+import com.jeang.glpojo.entity.ShareItem;
 import com.jeang.glpojo.entity.User;
+import com.jeang.glpojo.entity.UserNotification;
 import com.jeang.glpojo.vo.LoginVO;
 import com.jeang.glpojo.vo.UserVO;
+import com.jeang.glserver.mapper.AbnormalRecordMapper;
+import com.jeang.glserver.mapper.BorrowRecordMapper;
+import com.jeang.glserver.mapper.ItemFavoriteMapper;
+import com.jeang.glserver.mapper.ShareItemMapper;
 import com.jeang.glserver.mapper.UserMapper;
+import com.jeang.glserver.mapper.UserNotificationMapper;
 import com.jeang.glserver.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -51,6 +64,21 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private JwtProperties jwtProperties;
+
+    @Autowired
+    private ShareItemMapper shareItemMapper;
+
+    @Autowired
+    private BorrowRecordMapper borrowRecordMapper;
+
+    @Autowired
+    private AbnormalRecordMapper abnormalRecordMapper;
+
+    @Autowired
+    private ItemFavoriteMapper itemFavoriteMapper;
+
+    @Autowired
+    private UserNotificationMapper userNotificationMapper;
 
     @Override
     public LoginVO login(LoginDTO loginDTO) {
@@ -92,11 +120,20 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public LoginVO register(RegisterDTO registerDTO) {
+    public void register(RegisterDTO registerDTO) {
+        if (!registerDTO.getPassword().equals(registerDTO.getConfirmPassword())) {
+            throw new BaseException(MessageConstant.PASSWORD_NOT_MATCH);
+        }
         Long count = userMapper.selectCount(Wrappers.<User>lambdaQuery()
                 .eq(User::getUsername, registerDTO.getUsername()));
         if (count != null && count > 0) {
             throw new BaseException(MessageConstant.USERNAME_EXISTS);
+        }
+        String idCard = registerDTO.getIdCard().toUpperCase();
+        Long idCardCount = userMapper.selectCount(Wrappers.<User>lambdaQuery()
+                .eq(User::getIdCard, idCard));
+        if (idCardCount != null && idCardCount > 0) {
+            throw new BaseException(MessageConstant.ID_CARD_EXISTS);
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -104,8 +141,10 @@ public class UserServiceImpl implements UserService {
                 .username(registerDTO.getUsername())
                 .password(DigestUtil.md5(registerDTO.getPassword()))
                 .realName(registerDTO.getRealName())
-                .studentNo(registerDTO.getStudentNo())
+                .nickname(registerDTO.getRealName())
+                .idCard(idCard)
                 .phone(registerDTO.getPhone())
+                .email(StringUtils.hasText(registerDTO.getEmail()) ? registerDTO.getEmail().trim() : null)
                 .role(UserRole.STUDENT.getCode())
                 .status(STATUS_ENABLE)
                 .createTime(now)
@@ -113,7 +152,6 @@ public class UserServiceImpl implements UserService {
                 .build();
         userMapper.insert(user);
         log.info("学生注册成功：{}", user.getUsername());
-        return buildLoginVO(user);
     }
 
     @Override
@@ -132,6 +170,7 @@ public class UserServiceImpl implements UserService {
         if (StringUtils.hasText(keyword)) {
             wrapper.and(w -> w.like(User::getUsername, keyword)
                     .or().like(User::getRealName, keyword)
+                    .or().like(User::getNickname, keyword)
                     .or().like(User::getStudentNo, keyword));
         }
         if (StringUtils.hasText(queryDTO.getRole())) {
@@ -208,14 +247,17 @@ public class UserServiceImpl implements UserService {
         if (user == null) {
             throw new AccountNotFoundException(MessageConstant.ACCOUNT_NOT_FOUND);
         }
-        User update = User.builder()
-                .id(userId)
-                .realName(profileDTO.getRealName())
-                .phone(profileDTO.getPhone())
-                .avatar(profileDTO.getAvatar())
-                .updateTime(LocalDateTime.now())
-                .build();
-        userMapper.updateById(update);
+        // 真实姓名和手机号属于注册身份信息，不允许在个人资料中修改
+        String nickname = StringUtils.hasText(profileDTO.getNickname())
+                ? profileDTO.getNickname().trim() : user.getRealName();
+        String email = StringUtils.hasText(profileDTO.getEmail()) ? profileDTO.getEmail().trim() : null;
+        // 使用显式 set 让邮箱可以被清空，updateById 默认会忽略 null 字段
+        userMapper.update(null, Wrappers.<User>lambdaUpdate()
+                .eq(User::getId, userId)
+                .set(User::getNickname, nickname)
+                .set(User::getEmail, email)
+                .set(User::getAvatar, profileDTO.getAvatar())
+                .set(User::getUpdateTime, LocalDateTime.now()));
         return getById(userId);
     }
 
@@ -239,6 +281,78 @@ public class UserServiceImpl implements UserService {
         userMapper.updateById(update);
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteAccount(DeleteAccountDTO accountDTO) {
+        Long userId = BaseContext.getCurrentId();
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new AccountNotFoundException(MessageConstant.ACCOUNT_NOT_FOUND);
+        }
+        if (!DigestUtil.md5(accountDTO.getPassword()).equals(user.getPassword())) {
+            throw new PasswordErrorException(MessageConstant.PASSWORD_ERROR);
+        }
+        if (UserRole.isAdmin(user.getRole())) {
+            throw new BaseException("管理员账号不能注销");
+        }
+
+        log.info("用户 {} 注销账号，开始清理关联数据", user.getUsername());
+
+        // 借用人注销时，其正在借用的物品恢复为可借，避免物品永久停留在借出中
+        shareItemMapper.update(null, Wrappers.<ShareItem>lambdaUpdate()
+                .set(ShareItem::getStatus, ItemStatus.AVAILABLE.getCode())
+                .inSql(ShareItem::getId,
+                        "SELECT item_id FROM borrow_record WHERE borrower_id = " + userId + " AND status = 1")
+                .ne(ShareItem::getOwnerId, userId));
+
+        // 删除本人通知，并清理其他用户针对其物品/借用记录产生的通知
+        userNotificationMapper.delete(Wrappers.<UserNotification>lambdaQuery()
+                .eq(UserNotification::getUserId, userId)
+                .or(w -> w.eq(UserNotification::getRelatedType, NotificationRelatedType.ITEM)
+                        .inSql(UserNotification::getRelatedId,
+                                "SELECT id FROM share_item WHERE owner_id = " + userId))
+                .or(w -> w.eq(UserNotification::getRelatedType, NotificationRelatedType.BORROW)
+                        .inSql(UserNotification::getRelatedId,
+                                "SELECT id FROM borrow_record WHERE owner_id = " + userId
+                                        + " OR borrower_id = " + userId))
+                .or(w -> w.eq(UserNotification::getRelatedType, NotificationRelatedType.ABNORMAL)
+                        .inSql(UserNotification::getRelatedId,
+                                "SELECT id FROM abnormal_record WHERE user_id = " + userId
+                                        + " OR borrow_id IN (SELECT id FROM borrow_record WHERE owner_id = " + userId
+                                        + " OR borrower_id = " + userId + ")"
+                                        + " OR item_id IN (SELECT id FROM share_item WHERE owner_id = " + userId + ")")));
+
+        // 异常记录依赖借用记录和物品，先清理
+        abnormalRecordMapper.delete(Wrappers.<AbnormalRecord>lambdaQuery()
+                .eq(AbnormalRecord::getUserId, userId)
+                .or()
+                .inSql(AbnormalRecord::getBorrowId,
+                        "SELECT id FROM borrow_record WHERE owner_id = " + userId
+                                + " OR borrower_id = " + userId)
+                .or()
+                .inSql(AbnormalRecord::getItemId,
+                        "SELECT id FROM share_item WHERE owner_id = " + userId));
+
+        // 收藏依赖用户与物品，需在物品之前清理
+        itemFavoriteMapper.delete(Wrappers.<ItemFavorite>lambdaQuery()
+                .eq(ItemFavorite::getUserId, userId)
+                .or()
+                .inSql(ItemFavorite::getItemId,
+                        "SELECT id FROM share_item WHERE owner_id = " + userId));
+
+        // 借用记录依赖用户与物品，需在物品和用户之前清理
+        borrowRecordMapper.delete(Wrappers.<BorrowRecord>lambdaQuery()
+                .eq(BorrowRecord::getOwnerId, userId)
+                .or()
+                .eq(BorrowRecord::getBorrowerId, userId));
+
+        // 物品使用逻辑删除，注销时必须物理删除，否则外键仍指向该用户
+        shareItemMapper.deleteByOwnerIdPhysically(userId);
+        userMapper.deleteById(userId);
+
+        log.info("用户 {} 注销完成，账号及关联数据已删除", user.getUsername());
+    }
+
     private int currentTokenVersion(User user) {
         return user.getTokenVersion() == null ? 0 : user.getTokenVersion();
     }
@@ -255,6 +369,7 @@ public class UserServiceImpl implements UserService {
                 .id(user.getId())
                 .username(user.getUsername())
                 .realName(user.getRealName())
+                .nickname(user.getNickname())
                 .role(user.getRole())
                 .avatar(user.getAvatar())
                 .token(token)

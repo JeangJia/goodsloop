@@ -23,9 +23,15 @@ public class UserVO implements Serializable {
 
     private String realName;
 
+    private String nickname;
+
     private String studentNo;
 
+    private String idCard;
+
     private String phone;
+
+    private String email;
 
     private String avatar;
 

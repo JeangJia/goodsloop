@@ -9,7 +9,8 @@
             (SELECT COUNT(*) FROM share_item WHERE deleted = 0 AND status = 1) AS available_count,
             (SELECT COUNT(*) FROM share_item WHERE deleted = 0 AND status = 2) AS lent_count,
             (SELECT COUNT(*) FROM share_item WHERE deleted = 0 AND status = 0) AS pending_audit_count,
-            (SELECT COUNT(*) FROM borrow_record WHERE status IN (0, 1)) AS active_reservation_count,
+            (SELECT COUNT(*) FROM borrow_record
+              WHERE status = 1 OR (status = 0 AND end_time &gt;= NOW())) AS active_reservation_count,
             (SELECT COUNT(*) FROM borrow_record WHERE status = 1) AS borrowing_count,
             (SELECT COUNT(*) FROM borrow_record WHERE status = 2) AS returned_count,
             (SELECT COUNT(*) FROM abnormal_record) AS abnormal_count,

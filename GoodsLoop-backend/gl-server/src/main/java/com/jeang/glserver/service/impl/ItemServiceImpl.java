@@ -57,21 +57,27 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     public PageResult pageQuery(ItemPageQueryDTO queryDTO) {
+        // 公开广场默认展示可借 + 借出中；非法的状态值按“全部可见状态”处理
         Integer status = queryDTO.getStatus();
-        if (status == null || (status != ItemStatus.AVAILABLE.getCode() && status != ItemStatus.LENT.getCode())) {
-            queryDTO.setStatus(ItemStatus.AVAILABLE.getCode());
+        if (status != null
+                && status != ItemStatus.AVAILABLE.getCode()
+                && status != ItemStatus.LENT.getCode()) {
+            queryDTO.setStatus(null);
         }
+        queryDTO.setPublicView(true);
         return doPage(queryDTO);
     }
 
     @Override
     public PageResult pageMine(ItemPageQueryDTO queryDTO) {
         queryDTO.setOwnerId(BaseContext.getCurrentId());
+        queryDTO.setPublicView(false);
         return doPage(queryDTO);
     }
 
     @Override
     public PageResult pageAll(ItemPageQueryDTO queryDTO) {
+        queryDTO.setPublicView(false);
         return doPage(queryDTO);
     }
 
@@ -129,7 +135,7 @@ public class ItemServiceImpl implements ItemService {
         if (itemDTO.getId() == null) {
             throw new BaseException("物品ID不能为空");
         }
-        ShareItem existing = getOwnedItem(itemDTO.getId());
+        ShareItem existing = getOwnedItemForUpdate(itemDTO.getId());
         if (existing.getStatus() == ItemStatus.LENT.getCode()) {
             throw new BaseException("物品借出中，暂不可编辑");
         }
@@ -158,7 +164,7 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        ShareItem item = getOwnedItem(id);
+        ShareItem item = getOwnedItemForUpdate(id);
         if (item.getStatus() == ItemStatus.LENT.getCode() || hasActiveReservation(id)) {
             throw new DeletionNotAllowedException(MessageConstant.ITEM_DELETE_FORBIDDEN);
         }
@@ -169,7 +175,7 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void offShelf(Long id) {
-        ShareItem item = getOwnedItem(id);
+        ShareItem item = getOwnedItemForUpdate(id);
         if (item.getStatus() == ItemStatus.LENT.getCode()) {
             throw new BaseException("物品借出中，暂不可下架");
         }
@@ -217,6 +223,18 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     public List<TimeSlotVO> occupiedSlots(Long itemId) {
+        ShareItem item = shareItemMapper.selectById(itemId);
+        if (item == null) {
+            throw new ItemNotFoundException(MessageConstant.ITEM_NOT_FOUND);
+        }
+        Long currentId = BaseContext.getCurrentId();
+        boolean admin = UserRole.isAdmin(BaseContext.getCurrentRole());
+        boolean owner = currentId != null && currentId.equals(item.getOwnerId());
+        boolean visible = item.getStatus() == ItemStatus.AVAILABLE.getCode()
+                || item.getStatus() == ItemStatus.LENT.getCode();
+        if (!admin && !owner && !visible) {
+            throw new ItemNotAvailableException(MessageConstant.ITEM_NOT_AVAILABLE);
+        }
         List<TimeSlotVO> slots = borrowRecordMapper.selectOccupiedSlots(itemId);
         slots.forEach(slot -> slot.setStatusDesc(BorrowStatus.descOf(slot.getStatus())));
         return slots;
@@ -229,8 +247,11 @@ public class ItemServiceImpl implements ItemService {
         return new PageResult(result.getTotal(), result.getRecords());
     }
 
-    private ShareItem getOwnedItem(Long id) {
-        ShareItem item = shareItemMapper.selectById(id);
+    /**
+     * 锁定物品行并校验物主，确保后续“检查有效预约 -> 修改/删除”与预约写入串行
+     */
+    private ShareItem getOwnedItemForUpdate(Long id) {
+        ShareItem item = shareItemMapper.selectByIdForUpdate(id);
         if (item == null) {
             throw new ItemNotFoundException(MessageConstant.ITEM_NOT_FOUND);
         }

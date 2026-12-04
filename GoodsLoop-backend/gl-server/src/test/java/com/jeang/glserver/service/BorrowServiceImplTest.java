@@ -10,6 +10,7 @@ import com.jeang.glcommon.exception.ReservationConflictException;
 import com.jeang.glpojo.dto.ReservationDTO;
 import com.jeang.glpojo.entity.BorrowRecord;
 import com.jeang.glpojo.entity.ShareItem;
+import com.jeang.glpojo.vo.BorrowRecordVO;
 import com.jeang.glserver.mapper.BorrowRecordMapper;
 import com.jeang.glserver.mapper.ShareItemMapper;
 import com.jeang.glserver.service.impl.BorrowServiceImpl;
@@ -27,7 +28,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -166,6 +169,7 @@ class BorrowServiceImplTest {
         BorrowRecord record = BorrowRecord.builder()
                 .id(5L).itemId(1L).ownerId(2L).borrowerId(3L).status(0).build();
         when(borrowRecordMapper.selectById(5L)).thenReturn(record);
+        when(shareItemMapper.selectByIdForUpdate(1L)).thenReturn(availableItem());
         when(borrowRecordMapper.update(any(), any())).thenReturn(1);
         when(shareItemMapper.update(any(), any())).thenReturn(1);
 
@@ -182,6 +186,7 @@ class BorrowServiceImplTest {
         BorrowRecord record = BorrowRecord.builder()
                 .id(5L).itemId(1L).ownerId(2L).borrowerId(3L).status(0).build();
         when(borrowRecordMapper.selectById(5L)).thenReturn(record);
+        when(shareItemMapper.selectByIdForUpdate(1L)).thenReturn(availableItem());
         when(borrowRecordMapper.update(any(), any())).thenReturn(1);
         when(shareItemMapper.update(any(), any())).thenReturn(0);
 
@@ -207,6 +212,8 @@ class BorrowServiceImplTest {
         BorrowRecord record = BorrowRecord.builder()
                 .id(8L).itemId(1L).ownerId(2L).borrowerId(3L).status(1).build();
         when(borrowRecordMapper.selectById(8L)).thenReturn(record);
+        when(shareItemMapper.selectByIdForUpdate(1L)).thenReturn(ShareItem.builder()
+                .id(1L).ownerId(2L).status(2).build());
         when(borrowRecordMapper.update(any(), any())).thenReturn(1);
         when(shareItemMapper.update(any(), any())).thenReturn(1);
 
@@ -226,5 +233,71 @@ class BorrowServiceImplTest {
 
         assertThrows(BaseException.class, () -> borrowService.returnItem(7L));
         verify(shareItemMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("异常：已过期的待借出预约不能确认借出")
+    void lendRejectsExpiredReservation() {
+        BaseContext.setCurrentId(2L);
+        BorrowRecord record = BorrowRecord.builder()
+                .id(9L).itemId(1L).ownerId(2L).borrowerId(3L).status(0)
+                .startTime(LocalDateTime.now().minusDays(3))
+                .endTime(LocalDateTime.now().minusDays(1))
+                .build();
+        when(borrowRecordMapper.selectById(9L)).thenReturn(record);
+
+        assertThrows(BorrowStateException.class, () -> borrowService.lend(9L));
+        verify(borrowRecordMapper, never()).update(any(), any());
+        verify(shareItemMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("边界：已过期的待借出记录不显示确认借出操作")
+    void expiredReservationHidesLendAction() {
+        BaseContext.setCurrentId(2L);
+        BorrowRecordVO vo = new BorrowRecordVO();
+        vo.setId(9L);
+        vo.setItemId(1L);
+        vo.setOwnerId(2L);
+        vo.setBorrowerId(3L);
+        vo.setStatus(0);
+        vo.setEndTime(LocalDateTime.now().minusHours(1));
+        when(borrowRecordMapper.selectRecordDetail(9L)).thenReturn(vo);
+
+        BorrowRecordVO detail = borrowService.detail(9L);
+
+        assertFalse(detail.getCanLend());
+        assertFalse(detail.getOverdue());
+    }
+
+    @Test
+    @DisplayName("边界：驳回原因超过 255 个字符时拒绝更新")
+    void rejectRejectsTooLongReason() {
+        BaseContext.setCurrentId(2L);
+        BorrowRecord record = BorrowRecord.builder()
+                .id(11L).itemId(1L).ownerId(2L).borrowerId(3L).status(0).build();
+        when(borrowRecordMapper.selectById(11L)).thenReturn(record);
+
+        assertThrows(BaseException.class, () -> borrowService.reject(11L, "a".repeat(256)));
+        verify(borrowRecordMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("正常：已归还记录仍允许借用双方补登异常")
+    void returnedRecordAllowsAbnormalReport() {
+        BaseContext.setCurrentId(3L);
+        BorrowRecordVO vo = new BorrowRecordVO();
+        vo.setId(10L);
+        vo.setItemId(1L);
+        vo.setOwnerId(2L);
+        vo.setBorrowerId(3L);
+        vo.setStatus(2);
+        vo.setEndTime(LocalDateTime.now().minusDays(1));
+        when(borrowRecordMapper.selectRecordDetail(10L)).thenReturn(vo);
+
+        BorrowRecordVO detail = borrowService.detail(10L);
+
+        assertTrue(detail.getCanReportAbnormal());
+        assertFalse(detail.getCanLend());
     }
 }

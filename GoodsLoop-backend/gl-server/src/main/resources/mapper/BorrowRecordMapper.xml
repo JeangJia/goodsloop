@@ -80,7 +80,7 @@
         SELECT COUNT(*)
         FROM borrow_record
         WHERE item_id = #{itemId}
-          AND status IN (0, 1)
+          AND (status = 1 OR (status = 0 AND end_time &gt;= NOW()))
     </select>
 
     <select id="selectOccupiedSlots" resultType="com.jeang.glpojo.vo.TimeSlotVO">

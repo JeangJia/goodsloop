@@ -124,6 +124,18 @@ public class BorrowServiceImpl implements BorrowService {
             throw new BorrowStateException(MessageConstant.RESERVATION_STATE_INVALID);
         }
         LocalDateTime now = LocalDateTime.now();
+        if (record.getEndTime() != null && record.getEndTime().isBefore(now)) {
+            throw new BorrowStateException(MessageConstant.RESERVATION_EXPIRED);
+        }
+
+        // 与预约、删除、编辑保持相同的加锁顺序：先锁物品，再写借用记录
+        ShareItem item = shareItemMapper.selectByIdForUpdate(record.getItemId());
+        if (item == null) {
+            throw new ItemNotFoundException(MessageConstant.ITEM_NOT_FOUND);
+        }
+        if (item.getStatus() != ItemStatus.AVAILABLE.getCode()) {
+            throw new BorrowStateException(MessageConstant.ITEM_NOT_AVAILABLE);
+        }
 
         // 1. 借用记录：待借出 -> 借用中
         int recordRows = borrowRecordMapper.update(null, Wrappers.<BorrowRecord>lambdaUpdate()
@@ -158,6 +170,15 @@ public class BorrowServiceImpl implements BorrowService {
         }
         LocalDateTime now = LocalDateTime.now();
 
+        // 与预约、删除、编辑保持相同的加锁顺序：先锁物品，再写借用记录
+        ShareItem item = shareItemMapper.selectByIdForUpdate(record.getItemId());
+        if (item == null) {
+            throw new ItemNotFoundException(MessageConstant.ITEM_NOT_FOUND);
+        }
+        if (item.getStatus() != ItemStatus.LENT.getCode()) {
+            throw new BorrowStateException(MessageConstant.ITEM_NOT_AVAILABLE);
+        }
+
         // 1. 借用记录：借用中 -> 已归还
         int recordRows = borrowRecordMapper.update(null, Wrappers.<BorrowRecord>lambdaUpdate()
                 .eq(BorrowRecord::getId, id)
@@ -191,6 +212,9 @@ public class BorrowServiceImpl implements BorrowService {
         }
         if (reason == null || reason.isBlank()) {
             throw new BaseException("驳回时请填写驳回原因");
+        }
+        if (reason.length() > 255) {
+            throw new BaseException("驳回原因不能超过 255 个字符");
         }
         int rows = borrowRecordMapper.update(null, Wrappers.<BorrowRecord>lambdaUpdate()
                 .eq(BorrowRecord::getId, id)
@@ -278,10 +302,17 @@ public class BorrowServiceImpl implements BorrowService {
         boolean isBorrower = currentId != null && currentId.equals(vo.getBorrowerId());
         boolean isOwner = currentId != null && currentId.equals(vo.getOwnerId());
         Integer status = vo.getStatus();
+        boolean expiredPending = status != null
+                && status == BorrowStatus.PENDING.getCode()
+                && vo.getEndTime() != null
+                && vo.getEndTime().isBefore(now);
+        boolean reportable = status != null
+                && (status == BorrowStatus.BORROWED.getCode() || status == BorrowStatus.RETURNED.getCode());
 
         vo.setCanCancel(status != null && status == BorrowStatus.PENDING.getCode() && (isBorrower || admin));
-        vo.setCanLend(status != null && status == BorrowStatus.PENDING.getCode() && (isOwner || admin));
+        vo.setCanLend(status != null && status == BorrowStatus.PENDING.getCode() && !expiredPending && (isOwner || admin));
         vo.setCanReturn(status != null && status == BorrowStatus.BORROWED.getCode() && (isOwner || admin));
-        vo.setCanReportAbnormal(status != null && status == BorrowStatus.BORROWED.getCode() && (isBorrower || isOwner));
+        // 已归还后发现损坏等情况仍允许补登异常，与后端登记规则保持一致
+        vo.setCanReportAbnormal(reportable && (isBorrower || isOwner));
     }
 }

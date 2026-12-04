@@ -26,4 +26,10 @@ public class ItemPageQueryDTO implements Serializable {
 
     @Schema(description = "排序：latest-最新发布，popular-最热借用")
     private String sort = "latest";
+
+    /**
+     * 服务端内部标记：物品广场只展示可借/借出中的物品，避免用户过滤到待审核、已下架等状态。
+     */
+    @Schema(hidden = true)
+    private Boolean publicView;
 }

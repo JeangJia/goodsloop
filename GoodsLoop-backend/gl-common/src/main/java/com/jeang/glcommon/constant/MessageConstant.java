@@ -26,6 +26,7 @@ public class MessageConstant {
     public static final String RESERVATION_CONFLICT = "该物品在所选时段已被预约，请选择其他时间";
     public static final String RESERVATION_NOT_FOUND = "预约记录不存在";
     public static final String RESERVATION_STATE_INVALID = "当前预约状态不允许该操作";
+    public static final String RESERVATION_EXPIRED = "预约时段已过期，无法确认借出";
     public static final String CANNOT_RESERVE_SELF = "不能预约自己发布的物品";
 
     public static final String BORROW_STATE_INVALID = "借用状态已变更，请刷新后重试";

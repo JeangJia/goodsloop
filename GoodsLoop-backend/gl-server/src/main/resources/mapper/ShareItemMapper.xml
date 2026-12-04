@@ -27,6 +27,9 @@
         LEFT JOIN item_category c ON c.id = i.category_id
         <where>
             i.deleted = 0
+            <if test="query.publicView != null and query.publicView">
+                AND i.status IN (1, 2)
+            </if>
             <if test="query.keyword != null and query.keyword != ''">
                 AND i.title LIKE CONCAT('%', #{query.keyword}, '%')
             </if>

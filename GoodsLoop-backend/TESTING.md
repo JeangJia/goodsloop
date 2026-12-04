@@ -9,13 +9,13 @@ cd GoodsLoop-backend
 mvn test
 ```
 
-当前结果：**9 个测试类、35 个测试方法全部通过**（Failures: 0, Errors: 0）。
+当前结果：**9 个测试类、42 个测试方法全部通过**（Failures: 0, Errors: 0）。
 
 | 测试类 | 数量 | 覆盖点 |
 | --- | --- | --- |
 | `BorrowStatusTest` | 4 | 预约/借用状态机合法与非法流转、未知状态编码边界 |
-| `BorrowServiceImplTest` | 11 | 时间段合法性、预约自己物品、时段冲突、预约成功、重复借出、借出同事务更新、物品更新失败回滚、取消已借出记录、非物主归还、归还成功 |
-| `ItemServiceImplTest` | 4 | 有有效预约禁止删除、无占用允许逻辑删除、驳回必填理由、非待审核不可重复审核 |
+| `BorrowServiceImplTest` | 15 | 时间段合法性、预约自己物品、时段冲突、预约成功、重复借出、借出同事务更新、物品更新失败回滚、取消已借出记录、非物主归还、归还成功、过期预约禁止借出与隐藏操作、已归还记录补登异常、驳回原因长度边界 |
+| `ItemServiceImplTest` | 7 | 有有效预约禁止删除、无占用允许逻辑删除、驳回必填理由、非待审核不可重复审核、编辑前锁定并校验有效预约、广场默认展示可借与借出中、借出中筛选 |
 | `TokenBlacklistTest` | 2 | 注销令牌失效、过期黑名单记录自动失效 |
 | `CategoryServiceImplTest` | 2 | 分类下存在逻辑删除物品时禁止删除、无物品时允许删除 |
 | `StatServiceImplTest` | 5 | 异常率计算、异常率上限、无归还记录除零、趋势补全六个月、TOP 数量上限 |
@@ -55,3 +55,8 @@ mvn test
 | TC-24 | 正常 | 退出登录后旧令牌失效 | 调用 `/user/auth/logout` 后继续使用原 token | HTTP 401 | 手工 |
 | TC-25 | 异常 | 管理员令牌访问用户端 | 管理员 token 调用 `GET /user/item/page` | HTTP 403 | 手工 |
 | TC-26 | 正常 | 重置密码后历史令牌失效 | 管理员重置用户密码后继续使用用户原 token | HTTP 401，重新登录后正常 | 手工 |
+| TC-27 | 边界 | 物品广场“全部状态”可见范围 | 学生调用 `GET /user/item/page`，不传 status | 同时返回可借与借出中物品，不返回待审核/下架/驳回 | `publicPageShowsAvailableAndLent` |
+| TC-28 | 异常 | 过期未处理的预约确认借出 | 物主对 endTime 已过的 PENDING 记录调用 lend | `code=0`，提示预约时段已过期，记录与物品状态不变 | `lendRejectsExpiredReservation` |
+| TC-29 | 正常 | 已归还后补登异常 | 借用人对已归还记录提交异常登记 | `code=1`，异常记录写入，接口返回 `canReportAbnormal=true` | `returnedRecordAllowsAbnormalReport` |
+| TC-30 | 正常 | 退出登录服务端注销 | 用户点击退出后，再使用原 token 调用 `/user/auth/me` | 原 token 返回 HTTP 401 | 手工 |
+| TC-31 | 边界 | 驳回原因超长 | 物主驳回预约时提交 256 个字符的原因 | `code=0`，提示驳回原因不能超过 255 个字符 | `rejectRejectsTooLongReason` |

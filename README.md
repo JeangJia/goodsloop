@@ -122,4 +122,4 @@ cd GoodsLoop-backend
 mvn test
 ```
 
-当前 9 个测试类、35 个 JUnit 5 测试全部通过；26 条正常/异常/边界用例见 `GoodsLoop-backend/TESTING.md`。
+当前 9 个测试类、42 个 JUnit 5 测试全部通过；31 条正常/异常/边界用例见 `GoodsLoop-backend/TESTING.md`。

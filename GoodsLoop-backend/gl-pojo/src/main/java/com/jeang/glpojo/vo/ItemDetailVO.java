@@ -62,4 +62,10 @@ public class ItemDetailVO implements Serializable {
 
     @Schema(description = "已被占用的有效时段")
     private List<TimeSlotVO> occupiedSlots;
+
+    @Schema(description = "收藏人数")
+    private Long favoriteCount;
+
+    @Schema(description = "当前用户是否已收藏")
+    private Boolean favorited;
 }

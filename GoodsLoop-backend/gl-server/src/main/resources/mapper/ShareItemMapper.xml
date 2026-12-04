@@ -72,7 +72,8 @@
             i.status,
             i.audit_remark,
             i.borrow_count,
-            i.create_time
+            i.create_time,
+            (SELECT COUNT(*) FROM item_favorite f WHERE f.item_id = i.id) AS favorite_count
         FROM share_item i
         LEFT JOIN sys_user u ON u.id = i.owner_id
         LEFT JOIN item_category c ON c.id = i.category_id

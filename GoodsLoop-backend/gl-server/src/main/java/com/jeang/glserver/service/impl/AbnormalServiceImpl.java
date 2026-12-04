@@ -3,10 +3,12 @@ package com.jeang.glserver.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.jeang.glcommon.constant.MessageConstant;
+import com.jeang.glcommon.constant.NotificationRelatedType;
 import com.jeang.glcommon.context.BaseContext;
 import com.jeang.glcommon.enumeration.AbnormalType;
 import com.jeang.glcommon.enumeration.BorrowStatus;
 import com.jeang.glcommon.enumeration.HandleStatus;
+import com.jeang.glcommon.enumeration.NotificationType;
 import com.jeang.glcommon.enumeration.UserRole;
 import com.jeang.glcommon.exception.BaseException;
 import com.jeang.glcommon.result.PageResult;
@@ -20,6 +22,7 @@ import com.jeang.glpojo.vo.AbnormalVO;
 import com.jeang.glserver.mapper.AbnormalRecordMapper;
 import com.jeang.glserver.mapper.BorrowRecordMapper;
 import com.jeang.glserver.service.AbnormalService;
+import com.jeang.glserver.service.NotificationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -37,6 +40,9 @@ public class AbnormalServiceImpl implements AbnormalService {
 
     @Autowired
     private BorrowRecordMapper borrowRecordMapper;
+
+    @Autowired
+    private NotificationService notificationService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -67,6 +73,13 @@ public class AbnormalServiceImpl implements AbnormalService {
                 .updateTime(now)
                 .build();
         abnormalRecordMapper.insert(abnormal);
+        Long targetUserId = currentId.equals(record.getBorrowerId())
+                ? record.getOwnerId() : record.getBorrowerId();
+        notificationService.sendAfterCommit(targetUserId, NotificationType.ABNORMAL_REPORTED,
+                "借用异常已登记",
+                "借用记录出现" + AbnormalType.descOf(abnormalDTO.getType()) + "异常："
+                        + abnormalDTO.getDescription(),
+                NotificationRelatedType.ABNORMAL, abnormal.getId());
         log.info("用户 {} 登记借用记录 {} 的异常：{}", currentId, record.getId(),
                 AbnormalType.descOf(abnormalDTO.getType()));
     }
@@ -101,6 +114,10 @@ public class AbnormalServiceImpl implements AbnormalService {
         if (rows == 0) {
             throw new BaseException("该异常记录已处理");
         }
+        notificationService.sendAfterCommit(abnormal.getUserId(), NotificationType.ABNORMAL_HANDLED,
+                "异常已处理",
+                "你登记的异常已处理：" + handleDTO.getHandleRemark(),
+                NotificationRelatedType.ABNORMAL, abnormal.getId());
         log.info("管理员 {} 处理异常记录 {}", BaseContext.getCurrentId(), handleDTO.getId());
     }
 

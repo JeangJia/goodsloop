@@ -3,9 +3,11 @@ package com.jeang.glserver.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.jeang.glcommon.constant.MessageConstant;
+import com.jeang.glcommon.constant.NotificationRelatedType;
 import com.jeang.glcommon.context.BaseContext;
 import com.jeang.glcommon.enumeration.BorrowStatus;
 import com.jeang.glcommon.enumeration.ItemStatus;
+import com.jeang.glcommon.enumeration.NotificationType;
 import com.jeang.glcommon.enumeration.UserRole;
 import com.jeang.glcommon.exception.BaseException;
 import com.jeang.glcommon.exception.BorrowStateException;
@@ -22,12 +24,14 @@ import com.jeang.glpojo.vo.BorrowRecordVO;
 import com.jeang.glserver.mapper.BorrowRecordMapper;
 import com.jeang.glserver.mapper.ShareItemMapper;
 import com.jeang.glserver.service.BorrowService;
+import com.jeang.glserver.service.NotificationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
@@ -35,11 +39,17 @@ import java.util.List;
 @Slf4j
 public class BorrowServiceImpl implements BorrowService {
 
+    private static final DateTimeFormatter NOTIFICATION_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("MM-dd HH:mm");
+
     @Autowired
     private BorrowRecordMapper borrowRecordMapper;
 
     @Autowired
     private ShareItemMapper shareItemMapper;
+
+    @Autowired
+    private NotificationService notificationService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -83,6 +93,12 @@ public class BorrowServiceImpl implements BorrowService {
                 .updateTime(current)
                 .build();
         borrowRecordMapper.insert(record);
+        notificationService.sendAfterCommit(item.getOwnerId(), NotificationType.RESERVATION_CREATED,
+                "收到新的借用预约",
+                "有同学预约了《" + item.getTitle() + "》，时段 "
+                        + start.format(NOTIFICATION_TIME_FORMATTER) + " 至 "
+                        + end.format(NOTIFICATION_TIME_FORMATTER) + "，请及时处理。",
+                NotificationRelatedType.BORROW, record.getId());
         log.info("用户 {} 预约物品 {}，时段 {} ~ {}", borrowerId, item.getId(), start, end);
         return record.getId();
     }
@@ -112,6 +128,12 @@ public class BorrowServiceImpl implements BorrowService {
         if (rows == 0) {
             throw new BorrowStateException(MessageConstant.BORROW_STATE_INVALID);
         }
+        ShareItem item = shareItemMapper.selectById(record.getItemId());
+        String itemTitle = item == null ? "物品" : "《" + item.getTitle() + "》";
+        notificationService.sendAfterCommit(record.getOwnerId(), NotificationType.RESERVATION_CANCELLED,
+                "预约已取消",
+                "借用人取消了" + itemTitle + "的预约，时段已释放。",
+                NotificationRelatedType.BORROW, id);
         log.info("用户 {} 取消预约 {}", currentId, id);
     }
 
@@ -157,6 +179,10 @@ public class BorrowServiceImpl implements BorrowService {
         if (itemRows == 0) {
             throw new BorrowStateException(MessageConstant.ITEM_NOT_AVAILABLE);
         }
+        notificationService.sendAfterCommit(record.getBorrowerId(), NotificationType.BORROW_LENT,
+                "物品已借出",
+                "物主已确认《" + item.getTitle() + "》借出，请按约定时间归还。",
+                NotificationRelatedType.BORROW, id);
         log.info("借用记录 {} 借出成功，物品 {} 状态更新为借出中", id, record.getItemId());
     }
 
@@ -199,6 +225,10 @@ public class BorrowServiceImpl implements BorrowService {
         if (itemRows == 0) {
             throw new BorrowStateException(MessageConstant.ITEM_NOT_AVAILABLE);
         }
+        notificationService.sendAfterCommit(record.getBorrowerId(), NotificationType.BORROW_RETURNED,
+                "物品已归还",
+                "《" + item.getTitle() + "》已完成归还，感谢你的使用。",
+                NotificationRelatedType.BORROW, id);
         log.info("借用记录 {} 归还成功，物品 {} 状态更新为可借", id, record.getItemId());
     }
 
@@ -225,6 +255,12 @@ public class BorrowServiceImpl implements BorrowService {
         if (rows == 0) {
             throw new BorrowStateException(MessageConstant.BORROW_STATE_INVALID);
         }
+        ShareItem item = shareItemMapper.selectById(record.getItemId());
+        String itemTitle = item == null ? "物品" : "《" + item.getTitle() + "》";
+        notificationService.sendAfterCommit(record.getBorrowerId(), NotificationType.RESERVATION_REJECTED,
+                "预约被驳回",
+                "物主驳回了你对" + itemTitle + "的预约：" + reason,
+                NotificationRelatedType.BORROW, id);
         log.info("物主 {} 驳回预约 {}", BaseContext.getCurrentId(), id);
     }
 

@@ -13,6 +13,7 @@ import com.jeang.glpojo.entity.ShareItem;
 import com.jeang.glpojo.vo.BorrowRecordVO;
 import com.jeang.glserver.mapper.BorrowRecordMapper;
 import com.jeang.glserver.mapper.ShareItemMapper;
+import com.jeang.glserver.service.NotificationService;
 import com.jeang.glserver.service.impl.BorrowServiceImpl;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.AfterEach;
@@ -50,6 +51,9 @@ class BorrowServiceImplTest {
 
     @Mock
     private ShareItemMapper shareItemMapper;
+
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private BorrowServiceImpl borrowService;

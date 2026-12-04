@@ -13,7 +13,9 @@ import com.jeang.glpojo.entity.ShareItem;
 import com.jeang.glpojo.vo.ItemVO;
 import com.jeang.glserver.mapper.BorrowRecordMapper;
 import com.jeang.glserver.mapper.ItemCategoryMapper;
+import com.jeang.glserver.mapper.ItemFavoriteMapper;
 import com.jeang.glserver.mapper.ShareItemMapper;
+import com.jeang.glserver.service.NotificationService;
 import com.jeang.glserver.service.impl.ItemServiceImpl;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.AfterEach;
@@ -51,6 +53,12 @@ class ItemServiceImplTest {
 
     @Mock
     private BorrowRecordMapper borrowRecordMapper;
+
+    @Mock
+    private ItemFavoriteMapper favoriteMapper;
+
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private ItemServiceImpl itemService;

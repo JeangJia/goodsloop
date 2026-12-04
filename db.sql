@@ -12,6 +12,8 @@ USE `goodsloop`;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS `user_notification`;
+DROP TABLE IF EXISTS `item_favorite`;
 DROP TABLE IF EXISTS `abnormal_record`;
 DROP TABLE IF EXISTS `borrow_record`;
 DROP TABLE IF EXISTS `share_item`;
@@ -133,6 +135,41 @@ CREATE TABLE `abnormal_record` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '异常记录表';
 
 -- -------------------------------------------------------------
+-- 6. 物品收藏表（用户与物品多对多）
+-- -------------------------------------------------------------
+CREATE TABLE `item_favorite` (
+    `id`          BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `user_id`     BIGINT   NOT NULL COMMENT '收藏人ID',
+    `item_id`     BIGINT   NOT NULL COMMENT '物品ID',
+    `create_time` DATETIME NOT NULL COMMENT '收藏时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_user_item` (`user_id`, `item_id`),
+    KEY `idx_favorite_item` (`item_id`),
+    KEY `idx_favorite_user_time` (`user_id`, `create_time`),
+    CONSTRAINT `fk_favorite_user` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`),
+    CONSTRAINT `fk_favorite_item` FOREIGN KEY (`item_id`) REFERENCES `share_item` (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '物品收藏表';
+
+-- -------------------------------------------------------------
+-- 7. 站内通知表
+-- -------------------------------------------------------------
+CREATE TABLE `user_notification` (
+    `id`           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `user_id`      BIGINT       NOT NULL COMMENT '接收人ID',
+    `type`         VARCHAR(32)  NOT NULL COMMENT '通知类型',
+    `title`        VARCHAR(100) NOT NULL COMMENT '通知标题',
+    `content`      VARCHAR(500) NOT NULL COMMENT '通知内容',
+    `related_type` VARCHAR(32)  DEFAULT NULL COMMENT '关联业务类型：ITEM/BORROW/ABNORMAL',
+    `related_id`   BIGINT       DEFAULT NULL COMMENT '关联业务ID',
+    `read_status`  TINYINT      NOT NULL DEFAULT 0 COMMENT '阅读状态：0-未读，1-已读',
+    `create_time`  DATETIME     NOT NULL COMMENT '创建时间',
+    `update_time`  DATETIME     NOT NULL COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_notification_user_read` (`user_id`, `read_status`, `create_time`),
+    CONSTRAINT `fk_notification_user` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '站内通知表';
+
+-- -------------------------------------------------------------
 -- 初始化数据
 -- 初始密码均为 123456，MD5：e10adc3949ba59abbe56e057f20f883e
 -- 当前时间基准：2026-12
@@ -183,6 +220,22 @@ INSERT INTO `abnormal_record` (`id`, `borrow_id`, `item_id`, `user_id`, `type`, 
 (2, 6, 8, 2, 3, '已超过约定归还时间，物品仍未归还。', NULL, 0, NULL, '2026-11-21 09:00:00', '2026-11-21 09:00:00'),
 (3, 4, 4, 3, 1, '羽毛球拍握把胶磨损较严重。', NULL, 1, '借用人自行更换握把胶后归还。', '2026-08-10 18:45:00', '2026-08-11 10:20:00');
 
+INSERT INTO `item_favorite` (`id`, `user_id`, `item_id`, `create_time`) VALUES
+(1, 3, 1, '2026-12-02 10:00:00'),
+(2, 3, 6, '2026-12-02 10:05:00'),
+(3, 2, 4, '2026-12-03 09:20:00'),
+(4, 4, 9, '2026-12-03 15:40:00'),
+(5, 5, 1, '2026-12-04 08:30:00');
+
+INSERT INTO `user_notification` (`id`, `user_id`, `type`, `title`, `content`, `related_type`, `related_id`, `read_status`, `create_time`, `update_time`) VALUES
+(1, 2, 'ITEM_AUDIT', '物品审核通过', '你发布的《索尼 A7M3 微单相机》已通过审核，现已上架。', 'ITEM', 1, 1, '2026-11-01 10:00:00', '2026-11-01 10:05:00'),
+(2, 2, 'RESERVATION_CREATED', '收到新的借用预约', '有同学预约了《Kindle Paperwhite 4》，时段 12-10 09:00 至 12-15 18:00，请及时处理。', 'BORROW', 8, 0, '2026-12-02 09:30:00', '2026-12-02 09:30:00'),
+(3, 3, 'BORROW_LENT', '物品已借出', '物主已确认《佳能 50mm f/1.8 定焦镜头》借出，请按约定时间归还。', 'BORROW', 1, 0, '2026-11-28 09:05:00', '2026-11-28 09:05:00'),
+(4, 3, 'ABNORMAL_HANDLED', '异常已处理', '你登记的异常已处理：借用人赔付 30 元，双方已确认。', 'ABNORMAL', 1, 1, '2026-10-13 09:00:00', '2026-10-13 09:00:00'),
+(5, 5, 'ABNORMAL_REPORTED', '借用异常已登记', '《电路实验工具箱》的借用记录出现逾期异常，请关注归还进度。', 'ABNORMAL', 2, 0, '2026-11-21 09:00:00', '2026-11-21 09:00:00'),
+(6, 2, 'OVERDUE', '借用已逾期', '你出借的《电路实验工具箱》已超过约定归还时间，请及时联系借用人。', 'BORROW', 6, 0, '2026-11-21 09:00:00', '2026-11-21 09:00:00'),
+(7, 4, 'RESERVATION_CREATED', '收到新的借用预约', '有同学预约了《尤尼克斯羽毛球拍双拍套装》，时段 12-08 14:00 至 12-09 18:00。', 'BORROW', 9, 0, '2026-12-02 21:00:00', '2026-12-02 21:00:00');
+
 SET FOREIGN_KEY_CHECKS = 1;
 
--- 校验：5 张业务表，share_item / borrow_record / abnormal_record 共 8 个外键关联
+-- 校验：7 张业务表，share_item / borrow_record / abnormal_record / item_favorite / user_notification 共 11 个外键关联

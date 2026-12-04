@@ -3,9 +3,11 @@ package com.jeang.glserver.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.jeang.glcommon.constant.MessageConstant;
+import com.jeang.glcommon.constant.NotificationRelatedType;
 import com.jeang.glcommon.context.BaseContext;
 import com.jeang.glcommon.enumeration.BorrowStatus;
 import com.jeang.glcommon.enumeration.ItemStatus;
+import com.jeang.glcommon.enumeration.NotificationType;
 import com.jeang.glcommon.enumeration.UserRole;
 import com.jeang.glcommon.exception.BaseException;
 import com.jeang.glcommon.exception.DeletionNotAllowedException;
@@ -17,14 +19,17 @@ import com.jeang.glpojo.dto.AuditDTO;
 import com.jeang.glpojo.dto.ItemDTO;
 import com.jeang.glpojo.dto.ItemPageQueryDTO;
 import com.jeang.glpojo.entity.ItemCategory;
+import com.jeang.glpojo.entity.ItemFavorite;
 import com.jeang.glpojo.entity.ShareItem;
 import com.jeang.glpojo.vo.ItemDetailVO;
 import com.jeang.glpojo.vo.ItemVO;
 import com.jeang.glpojo.vo.TimeSlotVO;
 import com.jeang.glserver.mapper.BorrowRecordMapper;
 import com.jeang.glserver.mapper.ItemCategoryMapper;
+import com.jeang.glserver.mapper.ItemFavoriteMapper;
 import com.jeang.glserver.mapper.ShareItemMapper;
 import com.jeang.glserver.service.ItemService;
+import com.jeang.glserver.service.NotificationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -54,6 +59,12 @@ public class ItemServiceImpl implements ItemService {
 
     @Autowired
     private BorrowRecordMapper borrowRecordMapper;
+
+    @Autowired
+    private ItemFavoriteMapper favoriteMapper;
+
+    @Autowired
+    private NotificationService notificationService;
 
     @Override
     public PageResult pageQuery(ItemPageQueryDTO queryDTO) {
@@ -101,6 +112,13 @@ public class ItemServiceImpl implements ItemService {
             detail.setOwnerPhone(maskPhone(detail.getOwnerPhone()));
         }
         detail.setOccupiedSlots(occupiedSlots(id));
+        if (detail.getFavoriteCount() == null) {
+            detail.setFavoriteCount(0L);
+        }
+        Long favoriteCount = currentId == null ? 0L : favoriteMapper.selectCount(Wrappers.<ItemFavorite>lambdaQuery()
+                .eq(ItemFavorite::getUserId, currentId)
+                .eq(ItemFavorite::getItemId, id));
+        detail.setFavorited(favoriteCount != null && favoriteCount > 0);
         return detail;
     }
 
@@ -217,6 +235,17 @@ public class ItemServiceImpl implements ItemService {
                 .set(ShareItem::getUpdateTime, LocalDateTime.now()));
         if (rows == 0) {
             throw new BaseException(MessageConstant.ITEM_AUDIT_NOT_PENDING);
+        }
+        if (Boolean.TRUE.equals(auditDTO.getApproved())) {
+            notificationService.sendAfterCommit(item.getOwnerId(), NotificationType.ITEM_AUDIT,
+                    "物品审核通过",
+                    "你发布的《" + item.getTitle() + "》已通过审核，现已上架。",
+                    NotificationRelatedType.ITEM, item.getId());
+        } else {
+            notificationService.sendAfterCommit(item.getOwnerId(), NotificationType.ITEM_AUDIT,
+                    "物品审核未通过",
+                    "你发布的《" + item.getTitle() + "》未通过审核：" + auditDTO.getAuditRemark(),
+                    NotificationRelatedType.ITEM, item.getId());
         }
         log.info("管理员 {} 审核物品 {} 结果：{}", BaseContext.getCurrentId(), item.getId(), targetStatus);
     }

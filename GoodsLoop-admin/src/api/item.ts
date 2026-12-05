@@ -13,3 +13,7 @@ export function adminItemDetailApi(id: number) {
 export function auditItemApi(data: AuditForm) {
   return http.put<void>('/admin/item/audit', data)
 }
+
+export function adminOffShelfItemApi(id: number) {
+  return http.put<void>(`/admin/item/${id}/off-shelf`)
+}

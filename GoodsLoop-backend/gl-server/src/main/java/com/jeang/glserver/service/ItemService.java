@@ -55,6 +55,11 @@ public interface ItemService {
     void offShelf(Long id);
 
     /**
+     * 管理员下架平台物品
+     */
+    void offShelfByAdmin(Long id);
+
+    /**
      * 管理员审核
      */
     void audit(AuditDTO auditDTO);

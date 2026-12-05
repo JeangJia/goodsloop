@@ -25,6 +25,7 @@ const registerForm = reactive({
   password: '',
   confirmPassword: '',
   realName: '',
+  studentNo: '',
   phone: '',
   idCard: '',
   email: '',
@@ -62,6 +63,14 @@ const registerRules: FormRules = {
     },
   ],
   realName: [{ required: true, message: '请输入真实姓名', trigger: 'blur' }],
+  studentNo: [
+    { required: true, message: '请输入学号', trigger: 'blur' },
+    {
+      pattern: /^[0-9A-Za-z]{4,20}$/,
+      message: '学号需为 4-20 位字母或数字',
+      trigger: 'blur',
+    },
+  ],
   phone: [
     { required: true, message: '请输入手机号', trigger: 'blur' },
     { pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' },
@@ -109,6 +118,7 @@ async function submitRegister() {
       password: registerForm.password,
       confirmPassword: registerForm.confirmPassword,
       realName: registerForm.realName,
+      studentNo: registerForm.studentNo,
       phone: registerForm.phone,
       idCard: registerForm.idCard,
       email: registerForm.email || undefined,
@@ -231,13 +241,21 @@ async function submitRegister() {
                 </el-form-item>
               </div>
               <div class="two-cols">
+                <el-form-item label="学号" prop="studentNo">
+                  <el-input
+                    v-model="registerForm.studentNo"
+                    maxlength="20"
+                    autocomplete="off"
+                    placeholder="例如 2021001"
+                  />
+                </el-form-item>
                 <el-form-item label="手机号" prop="phone">
                   <el-input v-model="registerForm.phone" maxlength="11" autocomplete="tel" placeholder="用于联系" />
                 </el-form-item>
-                <el-form-item label="身份证号" prop="idCard">
-                  <el-input v-model="registerForm.idCard" maxlength="18" autocomplete="off" placeholder="18 位身份证号" />
-                </el-form-item>
               </div>
+              <el-form-item label="身份证号" prop="idCard">
+                <el-input v-model="registerForm.idCard" maxlength="18" autocomplete="off" placeholder="18 位身份证号" />
+              </el-form-item>
               <div class="two-cols">
                 <el-form-item label="密码" prop="password">
                   <el-input

@@ -24,10 +24,12 @@ class BorrowStatusTest {
     }
 
     @Test
-    @DisplayName("借用中只能流转到已归还")
-    void borrowedCanOnlyReturn() {
-        assertTrue(BorrowStatus.BORROWED.canTransitTo(BorrowStatus.RETURNED));
+    @DisplayName("借用中先进入待确认归还，再由管理员确认已归还")
+    void borrowedNeedsReturnRequest() {
+        assertTrue(BorrowStatus.BORROWED.canTransitTo(BorrowStatus.RETURN_REQUESTED));
+        assertFalse(BorrowStatus.BORROWED.canTransitTo(BorrowStatus.RETURNED));
         assertFalse(BorrowStatus.BORROWED.canTransitTo(BorrowStatus.CANCELLED));
+        assertTrue(BorrowStatus.RETURN_REQUESTED.canTransitTo(BorrowStatus.RETURNED));
     }
 
     @Test

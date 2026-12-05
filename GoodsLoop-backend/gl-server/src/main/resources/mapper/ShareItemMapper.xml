@@ -11,6 +11,7 @@
         c.name AS category_name,
         i.title,
         i.cover_image,
+        i.pickup_location,
         i.condition_level,
         i.deposit,
         i.item_value,
@@ -31,7 +32,8 @@
                 AND i.status IN (1, 2)
             </if>
             <if test="query.keyword != null and query.keyword != ''">
-                AND i.title LIKE CONCAT('%', #{query.keyword}, '%')
+                AND (i.title LIKE CONCAT('%', #{query.keyword}, '%')
+                OR u.real_name LIKE CONCAT('%', #{query.keyword}, '%'))
             </if>
             <if test="query.categoryId != null">
                 AND i.category_id = #{query.categoryId}
@@ -69,6 +71,7 @@
             i.deposit,
             i.item_value,
             i.borrow_note,
+            i.pickup_location,
             i.status,
             i.audit_remark,
             i.borrow_count,

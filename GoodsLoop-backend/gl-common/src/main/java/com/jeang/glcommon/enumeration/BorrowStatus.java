@@ -9,7 +9,8 @@ public enum BorrowStatus {
     BORROWED(1, "借用中"),
     RETURNED(2, "已归还"),
     CANCELLED(3, "已取消"),
-    REJECTED(4, "已驳回");
+    REJECTED(4, "已驳回"),
+    RETURN_REQUESTED(5, "待确认归还");
 
     private final int code;
 
@@ -49,7 +50,7 @@ public enum BorrowStatus {
      * 是否为占用物品时段的有效状态
      */
     public boolean isActive() {
-        return this == PENDING || this == BORROWED;
+        return this == PENDING || this == BORROWED || this == RETURN_REQUESTED;
     }
 
     public boolean canCancel() {
@@ -60,8 +61,12 @@ public enum BorrowStatus {
         return this == PENDING;
     }
 
-    public boolean canReturn() {
+    public boolean canRequestReturn() {
         return this == BORROWED;
+    }
+
+    public boolean canConfirmReturn() {
+        return this == RETURN_REQUESTED;
     }
 
     public boolean canReject() {
@@ -77,7 +82,8 @@ public enum BorrowStatus {
         }
         return switch (this) {
             case PENDING -> target == BORROWED || target == CANCELLED || target == REJECTED;
-            case BORROWED -> target == RETURNED;
+            case BORROWED -> target == RETURN_REQUESTED;
+            case RETURN_REQUESTED -> target == RETURNED;
             case RETURNED, CANCELLED, REJECTED -> false;
         };
     }

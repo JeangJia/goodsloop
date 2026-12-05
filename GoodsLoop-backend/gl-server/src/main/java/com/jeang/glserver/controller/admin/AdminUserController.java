@@ -3,7 +3,9 @@ package com.jeang.glserver.controller.admin;
 import com.jeang.glcommon.result.PageResult;
 import com.jeang.glcommon.result.Result;
 import com.jeang.glpojo.dto.UserPageQueryDTO;
+import com.jeang.glpojo.vo.UserCreditVO;
 import com.jeang.glpojo.vo.UserVO;
+import com.jeang.glserver.service.ReviewService;
 import com.jeang.glserver.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,6 +34,9 @@ public class AdminUserController {
     @Autowired
     private UserService userService;
 
+    @Autowired
+    private ReviewService reviewService;
+
     @GetMapping("/page")
     @Operation(summary = "用户分页查询")
     public Result<PageResult> page(UserPageQueryDTO queryDTO) {
@@ -57,5 +62,11 @@ public class AdminUserController {
     public Result<String> resetPassword(@PathVariable Long id) {
         userService.resetPassword(id);
         return Result.success();
+    }
+
+    @GetMapping("/{id}/credit")
+    @Operation(summary = "查询用户信用档案")
+    public Result<UserCreditVO> credit(@PathVariable Long id) {
+        return Result.success(reviewService.creditOf(id));
     }
 }

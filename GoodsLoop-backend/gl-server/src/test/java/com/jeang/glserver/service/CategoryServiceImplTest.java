@@ -29,6 +29,9 @@ class CategoryServiceImplTest {
     @Mock
     private ShareItemMapper shareItemMapper;
 
+    @Mock
+    private AdminLogService adminLogService;
+
     @InjectMocks
     private CategoryServiceImpl categoryService;
 

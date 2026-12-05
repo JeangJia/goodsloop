@@ -8,6 +8,7 @@ export interface ItemVO {
   categoryName: string
   title: string
   coverImage?: string
+  pickupLocation?: string
   conditionLevel: number
   conditionDesc: string
   deposit: number

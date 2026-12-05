@@ -23,6 +23,12 @@ function queryNumber(value: unknown, fallback: number | '' = ''): number | '' {
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
+function parseImages(value?: string) {
+  return value
+    ? value.split(',').map((url) => url.trim()).filter(Boolean)
+    : []
+}
+
 const activeTab = ref<'borrow' | 'abnormal'>(route.query.tab === 'abnormal' ? 'abnormal' : 'borrow')
 
 const borrowLoading = ref(false)
@@ -193,6 +199,7 @@ onMounted(() => {
           <el-option label="已归还" :value="2" />
           <el-option label="已取消" :value="3" />
           <el-option label="已驳回" :value="4" />
+          <el-option label="待确认归还" :value="5" />
         </el-select>
         <el-date-picker
           v-model="dateRange"
@@ -238,6 +245,15 @@ onMounted(() => {
               <el-tag v-if="row.overdue" type="danger" effect="light" round size="small">
                 逾期 {{ row.overdueDays }} 天
               </el-tag>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="交接" min-width="120">
+          <template #default="{ row }">
+            <div class="handover-cell">
+              <span v-if="row.handoverLocation">{{ row.handoverLocation }}</span>
+              <strong v-if="row.handoverCode">{{ row.handoverCode }}</strong>
+              <span v-if="!row.handoverLocation && !row.handoverCode" class="dim">--</span>
             </div>
           </template>
         </el-table-column>
@@ -305,6 +321,22 @@ onMounted(() => {
         </el-table-column>
         <el-table-column prop="reporterName" label="上报人" width="100" />
         <el-table-column prop="description" label="异常描述" min-width="240" show-overflow-tooltip />
+        <el-table-column label="图片" width="90">
+          <template #default="{ row }">
+            <div v-if="parseImages(row.images).length" class="evidence-cell">
+              <el-image
+                :src="parseImages(row.images)[0]"
+                :preview-src-list="parseImages(row.images)"
+                fit="cover"
+                class="evidence-thumb"
+              />
+              <span v-if="parseImages(row.images).length > 1" class="dim">
+                +{{ parseImages(row.images).length - 1 }}
+              </span>
+            </div>
+            <span v-else class="dim">--</span>
+          </template>
+        </el-table-column>
         <el-table-column label="处理状态" width="110">
           <template #default="{ row }">
             <el-tag :type="handleStatusMeta(row.handleStatus).type" effect="plain" round size="small">
@@ -373,6 +405,17 @@ onMounted(() => {
       <p class="handle-hint">
         物品：{{ handleTarget?.itemTitle }} · {{ handleTarget?.typeDesc }}
       </p>
+      <div v-if="handleTarget && parseImages(handleTarget.images).length" class="handle-evidence">
+        <el-image
+          v-for="(url, index) in parseImages(handleTarget.images)"
+          :key="url"
+          :src="url"
+          :preview-src-list="parseImages(handleTarget.images)"
+          :initial-index="index"
+          fit="cover"
+          class="handle-evidence-image"
+        />
+      </div>
       <el-input
         v-model="handleRemark"
         type="textarea"
@@ -398,6 +441,46 @@ onMounted(() => {
   border-radius: 999px;
   margin-bottom: 16px;
   width: fit-content;
+}
+
+.handover-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.handover-cell strong {
+  color: var(--gl-primary-dark);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.evidence-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.evidence-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid var(--gl-border);
+}
+
+.handle-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.handle-evidence-image {
+  width: 70px;
+  height: 70px;
+  border-radius: 10px;
+  border: 1px solid var(--gl-border);
 }
 
 .tab {

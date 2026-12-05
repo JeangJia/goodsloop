@@ -4,9 +4,11 @@ import { useRouter } from 'vue-router'
 import {
   ArrowRight,
   Bell,
+  Box,
   Checked,
   Clock,
   DataLine,
+  Document,
   Grid,
   Refresh,
   Tickets,
@@ -32,6 +34,8 @@ const pendingItems = ref<ItemVO[]>([])
 const pendingItemTotal = ref(0)
 const pendingBorrows = ref<BorrowRecord[]>([])
 const pendingBorrowTotal = ref(0)
+const returnRequests = ref<BorrowRecord[]>([])
+const returnRequestTotal = ref(0)
 const pendingAbnormals = ref<AbnormalRecord[]>([])
 const pendingAbnormalTotal = ref(0)
 const categories = ref<Category[]>([])
@@ -45,7 +49,8 @@ const today = new Intl.DateTimeFormat('zh-CN', {
 const enabledCategories = computed(() => categories.value.filter((item) => item.status === 1).length)
 const disabledCategories = computed(() => categories.value.length - enabledCategories.value)
 const pendingTotal = computed(
-  () => pendingItemTotal.value + pendingBorrowTotal.value + pendingAbnormalTotal.value,
+  () => pendingItemTotal.value + pendingBorrowTotal.value
+    + returnRequestTotal.value + pendingAbnormalTotal.value,
 )
 
 const quickModules = computed(() => [
@@ -61,7 +66,7 @@ const quickModules = computed(() => [
     path: '/records',
     label: '借用记录',
     hint: '借还与异常流水',
-    count: pendingBorrowTotal.value + pendingAbnormalTotal.value,
+    count: pendingBorrowTotal.value + returnRequestTotal.value + pendingAbnormalTotal.value,
     icon: Tickets,
     tone: 'blue',
   },
@@ -72,6 +77,14 @@ const quickModules = computed(() => [
     count: 0,
     icon: DataLine,
     tone: 'slate',
+  },
+  {
+    path: '/items',
+    label: '所有物品',
+    hint: '全平台物品管理',
+    count: overview.value?.itemTotal ?? 0,
+    icon: Box,
+    tone: 'green',
   },
   {
     path: '/categories',
@@ -89,6 +102,14 @@ const quickModules = computed(() => [
     icon: User,
     tone: 'rose',
   },
+  {
+    path: '/logs',
+    label: '操作日志',
+    hint: '管理员操作追溯',
+    count: 0,
+    icon: Document,
+    tone: 'slate',
+  },
 ])
 
 function go(path: string) {
@@ -98,10 +119,11 @@ function go(path: string) {
 async function load() {
   loading.value = true
   try {
-    const [overviewData, itemPage, borrowPage, abnormalPage, categoryList] = await Promise.all([
+    const [overviewData, itemPage, borrowPage, returnPage, abnormalPage, categoryList] = await Promise.all([
       statOverviewApi(),
       pageAllItemsApi({ page: 1, pageSize: 4, status: 0, sort: 'latest' }),
       pageAllBorrowsApi({ page: 1, pageSize: 4, status: 0 }),
+      pageAllBorrowsApi({ page: 1, pageSize: 4, status: 5 }),
       pageAllAbnormalApi({ page: 1, pageSize: 4, handleStatus: 0 }),
       listAllCategoriesApi(),
     ])
@@ -110,6 +132,8 @@ async function load() {
     pendingItemTotal.value = itemPage.total
     pendingBorrows.value = borrowPage.records
     pendingBorrowTotal.value = borrowPage.total
+    returnRequests.value = returnPage.records
+    returnRequestTotal.value = returnPage.total
     pendingAbnormals.value = abnormalPage.records
     pendingAbnormalTotal.value = abnormalPage.total
     categories.value = categoryList
@@ -226,6 +250,36 @@ onMounted(load)
             </button>
           </div>
           <p v-else class="empty-line">暂无待确认借出记录。</p>
+        </section>
+
+        <section class="panel gl-card">
+          <div class="panel-head">
+            <div>
+              <h3>待确认归还</h3>
+              <p>借用双方已确认归还，等待管理员最终核验。</p>
+            </div>
+            <el-button text type="primary" @click="go('/records?tab=borrow&status=5')">
+              查看全部<el-icon><ArrowRight /></el-icon>
+            </el-button>
+          </div>
+          <div v-if="returnRequests.length" class="message-list">
+            <button
+              v-for="record in returnRequests"
+              :key="record.id"
+              type="button"
+              class="message-row"
+              @click="go('/records?tab=borrow&status=5')"
+            >
+              <span class="message-icon tone-amber"><el-icon><Clock /></el-icon></span>
+              <span class="message-copy">
+                <strong>{{ record.itemTitle }}</strong>
+                <small>{{ record.borrowerName }} 借用 · {{ formatDateTime(record.endTime) }} 到期</small>
+              </span>
+              <el-tag type="primary" effect="light" round size="small">待确认归还</el-tag>
+              <el-icon class="message-arrow"><ArrowRight /></el-icon>
+            </button>
+          </div>
+          <p v-else class="empty-line">暂无待确认归还记录。</p>
         </section>
 
         <section class="panel gl-card">

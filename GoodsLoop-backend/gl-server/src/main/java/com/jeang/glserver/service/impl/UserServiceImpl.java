@@ -26,6 +26,7 @@ import com.jeang.glpojo.dto.UserPageQueryDTO;
 import com.jeang.glpojo.dto.UserProfileDTO;
 import com.jeang.glpojo.entity.AbnormalRecord;
 import com.jeang.glpojo.entity.BorrowRecord;
+import com.jeang.glpojo.entity.BorrowReview;
 import com.jeang.glpojo.entity.ItemFavorite;
 import com.jeang.glpojo.entity.ShareItem;
 import com.jeang.glpojo.entity.User;
@@ -34,10 +35,12 @@ import com.jeang.glpojo.vo.LoginVO;
 import com.jeang.glpojo.vo.UserVO;
 import com.jeang.glserver.mapper.AbnormalRecordMapper;
 import com.jeang.glserver.mapper.BorrowRecordMapper;
+import com.jeang.glserver.mapper.BorrowReviewMapper;
 import com.jeang.glserver.mapper.ItemFavoriteMapper;
 import com.jeang.glserver.mapper.ShareItemMapper;
 import com.jeang.glserver.mapper.UserMapper;
 import com.jeang.glserver.mapper.UserNotificationMapper;
+import com.jeang.glserver.service.AdminLogService;
 import com.jeang.glserver.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -79,6 +82,12 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private UserNotificationMapper userNotificationMapper;
+
+    @Autowired
+    private BorrowReviewMapper borrowReviewMapper;
+
+    @Autowired
+    private AdminLogService adminLogService;
 
     @Override
     public LoginVO login(LoginDTO loginDTO) {
@@ -129,6 +138,12 @@ public class UserServiceImpl implements UserService {
         if (count != null && count > 0) {
             throw new BaseException(MessageConstant.USERNAME_EXISTS);
         }
+        String studentNo = registerDTO.getStudentNo().trim();
+        Long studentNoCount = userMapper.selectCount(Wrappers.<User>lambdaQuery()
+                .eq(User::getStudentNo, studentNo));
+        if (studentNoCount != null && studentNoCount > 0) {
+            throw new BaseException(MessageConstant.STUDENT_NO_EXISTS);
+        }
         String idCard = registerDTO.getIdCard().toUpperCase();
         Long idCardCount = userMapper.selectCount(Wrappers.<User>lambdaQuery()
                 .eq(User::getIdCard, idCard));
@@ -142,6 +157,7 @@ public class UserServiceImpl implements UserService {
                 .password(DigestUtil.md5(registerDTO.getPassword()))
                 .realName(registerDTO.getRealName())
                 .nickname(registerDTO.getRealName())
+                .studentNo(studentNo)
                 .idCard(idCard)
                 .phone(registerDTO.getPhone())
                 .email(StringUtils.hasText(registerDTO.getEmail()) ? registerDTO.getEmail().trim() : null)
@@ -219,6 +235,7 @@ public class UserServiceImpl implements UserService {
             update.setTokenVersion(currentTokenVersion(user) + 1);
         }
         userMapper.updateById(update);
+        adminLogService.record(status == 1 ? "启用用户" : "禁用用户", "USER", id, user.getUsername());
         log.info("管理员 {} 将用户 {} 状态修改为 {}", BaseContext.getCurrentId(), id, status);
     }
 
@@ -236,6 +253,7 @@ public class UserServiceImpl implements UserService {
                 .updateTime(LocalDateTime.now())
                 .build();
         userMapper.updateById(update);
+        adminLogService.record("重置密码", "USER", id, user.getUsername());
         log.info("管理员 {} 重置了用户 {} 的密码", BaseContext.getCurrentId(), id);
     }
 
@@ -339,6 +357,16 @@ public class UserServiceImpl implements UserService {
                 .or()
                 .inSql(ItemFavorite::getItemId,
                         "SELECT id FROM share_item WHERE owner_id = " + userId));
+
+        // 评价依赖借用记录与用户，需在借用记录之前清理
+        borrowReviewMapper.delete(Wrappers.<BorrowReview>lambdaQuery()
+                .eq(BorrowReview::getReviewerId, userId)
+                .or()
+                .eq(BorrowReview::getTargetUserId, userId)
+                .or()
+                .inSql(BorrowReview::getBorrowId,
+                        "SELECT id FROM borrow_record WHERE owner_id = " + userId
+                                + " OR borrower_id = " + userId));
 
         // 借用记录依赖用户与物品，需在物品和用户之前清理
         borrowRecordMapper.delete(Wrappers.<BorrowRecord>lambdaQuery()

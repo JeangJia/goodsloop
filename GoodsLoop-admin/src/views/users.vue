@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { pageUsersApi, resetUserPasswordApi, updateUserStatusApi } from '@/api/user'
-import type { UserQuery, UserVO } from '@/types/user'
+import { getUserCreditApi, pageUsersApi, resetUserPasswordApi, updateUserStatusApi } from '@/api/user'
+import type { UserCredit, UserQuery, UserVO } from '@/types/user'
 import { formatDateTime, roleText } from '@/utils/format'
 import { confirmAction } from '@/utils/dialog'
 import PageHeader from '@/components/PageHeader.vue'
@@ -19,6 +19,9 @@ const query = reactive<UserQuery>({
   role: '',
   status: '',
 })
+
+const creditVisible = ref(false)
+const credit = ref<UserCredit | null>(null)
 
 async function load() {
   loading.value = true
@@ -50,6 +53,12 @@ async function changeStatus(row: UserVO, value: boolean | string | number) {
   } catch {
     row.status = nextStatus === 1 ? 0 : 1
   }
+}
+
+async function openCredit(row: UserVO) {
+  credit.value = null
+  creditVisible.value = true
+  credit.value = await getUserCreditApi(row.id)
 }
 
 async function resetPassword(row: UserVO) {
@@ -137,8 +146,9 @@ onMounted(load)
       <el-table-column label="注册时间" width="160">
         <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="140" fixed="right">
+      <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
+          <el-button size="small" text @click="openCredit(row)">信用档案</el-button>
           <el-button size="small" text @click="resetPassword(row)">重置密码</el-button>
         </template>
       </el-table-column>
@@ -146,6 +156,23 @@ onMounted(load)
         <EmptyState title="没有匹配的用户" description="换个关键词或角色再试试。" />
       </template>
     </el-table>
+
+    <el-drawer v-model="creditVisible" title="用户信用档案" size="420px">
+      <div v-if="credit" class="credit-drawer">
+        <div class="credit-hero">
+          <span>信用分</span>
+          <strong :class="{ low: credit.creditScore < 80 }">{{ credit.creditScore }}</strong>
+          <p>{{ credit.realName }} · @{{ credit.username }}</p>
+        </div>
+        <el-descriptions :column="1" border size="small">
+          <el-descriptions-item label="收到的评价">{{ credit.reviewCount }} 条</el-descriptions-item>
+          <el-descriptions-item label="平均评分">{{ credit.averageRating }} 分</el-descriptions-item>
+          <el-descriptions-item label="逾期次数">{{ credit.overdueCount }} 次</el-descriptions-item>
+          <el-descriptions-item label="异常次数">{{ credit.abnormalCount }} 次</el-descriptions-item>
+          <el-descriptions-item label="完成借用">{{ credit.completedBorrowCount }} 次</el-descriptions-item>
+        </el-descriptions>
+      </div>
+    </el-drawer>
 
     <div v-if="total > (query.pageSize || 10)" class="pager">
       <el-pagination
@@ -205,5 +232,41 @@ onMounted(load)
 
 .pager {
   margin-top: 20px;
+}
+
+.credit-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.credit-hero {
+  padding: 20px;
+  border-radius: 16px;
+  text-align: center;
+  background: linear-gradient(180deg, #eaf8f2, #fff);
+  border: 1px solid var(--gl-border);
+}
+
+.credit-hero span {
+  color: var(--gl-muted);
+  font-size: 12px;
+}
+
+.credit-hero strong {
+  display: block;
+  margin: 6px 0 4px;
+  font-size: 40px;
+  letter-spacing: -0.04em;
+  color: var(--gl-primary-dark);
+}
+
+.credit-hero strong.low {
+  color: #ef4444;
+}
+
+.credit-hero p {
+  color: var(--gl-text-2);
+  font-size: 12px;
 }
 </style>

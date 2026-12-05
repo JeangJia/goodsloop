@@ -35,6 +35,7 @@ const emptyForm = (): ItemForm => ({
   deposit: 0,
   itemValue: 0,
   borrowNote: '',
+  pickupLocation: '',
 })
 
 const form = reactive<ItemForm>(emptyForm())
@@ -64,6 +65,7 @@ watch(
         deposit: Number(props.item.deposit ?? 0),
         itemValue: Number(props.item.itemValue ?? 0),
         borrowNote: props.item.borrowNote ?? '',
+        pickupLocation: props.item.pickupLocation ?? '',
       })
     }
     try {
@@ -180,6 +182,14 @@ async function submit() {
               maxlength="1000"
               show-word-limit
               placeholder="描述物品的配件、状态与适用场景"
+            />
+          </el-form-item>
+
+          <el-form-item label="默认取还地点">
+            <el-input
+              v-model="form.pickupLocation"
+              maxlength="100"
+              placeholder="例如：图书馆一楼大厅 / 3 号宿舍楼下"
             />
           </el-form-item>
 

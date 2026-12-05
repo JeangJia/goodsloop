@@ -49,6 +49,8 @@ public class ShareItem implements Serializable {
 
     private String borrowNote;
 
+    private String pickupLocation;
+
     /**
      * 状态：0-待审核，1-可借，2-借出中，3-已下架，4-已驳回
      */

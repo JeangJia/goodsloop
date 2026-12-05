@@ -32,6 +32,8 @@ public class ItemVO implements Serializable {
 
     private String coverImage;
 
+    private String pickupLocation;
+
     private Integer conditionLevel;
 
     private String conditionDesc;

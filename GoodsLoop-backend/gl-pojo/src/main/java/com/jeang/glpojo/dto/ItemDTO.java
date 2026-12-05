@@ -51,4 +51,7 @@ public class ItemDTO implements Serializable {
 
     @Size(max = 500, message = "可借说明不能超过 500 个字符")
     private String borrowNote;
+
+    @Size(max = 100, message = "取还地点不能超过 100 个字符")
+    private String pickupLocation;
 }

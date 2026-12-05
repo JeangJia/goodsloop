@@ -14,8 +14,10 @@ import {
 } from '@/api/borrow'
 import { pageMyAbnormalApi } from '@/api/abnormal'
 import { deleteItemApi, itemDetailApi, offShelfItemApi, pageMyItemsApi } from '@/api/item'
+import { getMyCreditApi, getPendingReviewsApi, submitReviewApi } from '@/api/review'
 import type { AbnormalRecord, BorrowRecord } from '@/types/borrow'
 import type { ItemDetailVO, ItemVO } from '@/types/item'
+import type { ReviewPending, UserCredit } from '@/types/review'
 import { formatCurrency, formatDateTime } from '@/utils/format'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -23,7 +25,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import ItemFormDialog from '@/components/ItemFormDialog.vue'
 import AbnormalDialog from '@/components/AbnormalDialog.vue'
 
-type TabKey = 'borrow' | 'owner' | 'items' | 'abnormal'
+type TabKey = 'borrow' | 'owner' | 'items' | 'review' | 'abnormal'
 
 const route = useRoute()
 const router = useRouter()
@@ -45,6 +47,10 @@ const itemPage = ref(1)
 const itemTotal = ref(0)
 const abnormalPage = ref(1)
 const abnormalTotal = ref(0)
+const reviewPage = ref(1)
+const reviewTotal = ref(0)
+const reviews = ref<ReviewPending[]>([])
+const credit = ref<UserCredit | null>(null)
 
 const ongoingCount = ref(0)
 const pendingCount = ref(0)
@@ -57,11 +63,16 @@ const editTarget = ref<ItemDetailVO | null>(null)
 const abnormalVisible = ref(false)
 const abnormalBorrowId = ref(0)
 const abnormalTitle = ref('')
+const reviewVisible = ref(false)
+const reviewSubmitting = ref(false)
+const reviewTarget = ref<ReviewPending | null>(null)
+const reviewForm = ref({ borrowId: 0, rating: 5, content: '' })
 
 const tabs = computed(() => [
   { key: 'borrow' as const, label: '我的借用', count: borrowTotal.value },
   { key: 'owner' as const, label: '我出借的', count: ownerTotal.value },
   { key: 'items' as const, label: '我发布的', count: itemTotal.value },
+  { key: 'review' as const, label: '待评价', count: reviewTotal.value },
   { key: 'abnormal' as const, label: '异常记录', count: abnormalTotal.value },
 ])
 
@@ -87,6 +98,16 @@ async function loadAbnormals() {
   const result = await pageMyAbnormalApi({ page: abnormalPage.value, pageSize: PAGE_SIZE })
   abnormals.value = result.records
   abnormalTotal.value = result.total
+}
+
+async function loadReviews() {
+  const result = await getPendingReviewsApi({ page: reviewPage.value, pageSize: PAGE_SIZE })
+  reviews.value = result.records
+  reviewTotal.value = result.total
+}
+
+async function loadCredit() {
+  credit.value = await getMyCreditApi()
 }
 
 async function loadBorrowStats() {
@@ -122,6 +143,11 @@ function changeAbnormalPage(page: number) {
   loadAbnormals()
 }
 
+function changeReviewPage(page: number) {
+  reviewPage.value = page
+  loadReviews()
+}
+
 async function reloadAll() {
   loading.value = true
   try {
@@ -129,12 +155,15 @@ async function reloadAll() {
     ownerPage.value = 1
     itemPage.value = 1
     abnormalPage.value = 1
+    reviewPage.value = 1
     await Promise.all([
       loadBorrows(),
       loadOwnerBorrows(),
       loadItems(),
       loadAbnormals(),
+      loadReviews(),
       loadBorrowStats(),
+      loadCredit(),
     ])
   } finally {
     loading.value = false
@@ -166,16 +195,20 @@ async function lend(record: BorrowRecord) {
   await reloadAll()
 }
 
-async function confirmReturn(record: BorrowRecord) {
-  const confirmed = await confirmAction('确认物品已归还且状态完好？', '确认归还', {
-    confirmButtonText: '确认归还',
-    type: 'info',
-  })
+async function requestReturn(record: BorrowRecord) {
+  const confirmed = await confirmAction(
+    '确认物品已实际归还？提交后需要管理员最终确认。',
+    '确认归还',
+    {
+      confirmButtonText: '提交归还确认',
+      type: 'info',
+    },
+  )
   if (!confirmed) {
     return
   }
   await returnBorrowApi(record.id)
-  ElMessage.success('归还完成，物品已恢复可借')
+  ElMessage.success('已提交归还确认，等待管理员最终确认')
   await reloadAll()
 }
 
@@ -193,6 +226,28 @@ function openAbnormal(record: BorrowRecord) {
   abnormalBorrowId.value = record.id
   abnormalTitle.value = record.itemTitle
   abnormalVisible.value = true
+}
+
+function openReview(item: ReviewPending) {
+  reviewTarget.value = item
+  reviewForm.value = { borrowId: item.borrowId, rating: 5, content: '' }
+  reviewVisible.value = true
+}
+
+async function submitReview() {
+  if (!reviewForm.value.rating) {
+    ElMessage.warning('请选择评分')
+    return
+  }
+  reviewSubmitting.value = true
+  try {
+    await submitReviewApi(reviewForm.value)
+    ElMessage.success('评价已提交')
+    reviewVisible.value = false
+    await Promise.all([loadReviews(), loadCredit()])
+  } finally {
+    reviewSubmitting.value = false
+  }
 }
 
 async function openEdit(item: ItemVO) {
@@ -272,6 +327,10 @@ watch(
         <span>异常记录</span>
         <strong>{{ abnormalCount }}</strong>
       </div>
+      <div class="mini-card green">
+        <span>信用分</span>
+        <strong>{{ credit?.creditScore ?? '--' }}</strong>
+      </div>
     </section>
 
     <div class="tabs">
@@ -308,6 +367,8 @@ watch(
               {{ formatDateTime(record.startTime) }} → {{ formatDateTime(record.endTime) }}
               <em v-if="record.overdue">逾期 {{ record.overdueDays }} 天</em>
             </div>
+            <p v-if="record.handoverLocation" class="remark">取还地点：{{ record.handoverLocation }}</p>
+            <p v-if="record.handoverCode" class="remark">交接码：{{ record.handoverCode }}</p>
             <p v-if="record.remark" class="remark">备注：{{ record.remark }}</p>
             <p v-if="record.cancelReason" class="remark danger">说明：{{ record.cancelReason }}</p>
           </div>
@@ -318,6 +379,14 @@ watch(
               @click="cancel(record)"
             >
               取消预约
+            </el-button>
+            <el-button
+              v-if="record.canRequestReturn"
+              size="small"
+              type="success"
+              @click="requestReturn(record)"
+            >
+              确认归还
             </el-button>
             <el-button
               v-if="record.canReportAbnormal"
@@ -369,6 +438,8 @@ watch(
               {{ formatDateTime(record.startTime) }} → {{ formatDateTime(record.endTime) }}
               <em v-if="record.overdue">逾期 {{ record.overdueDays }} 天</em>
             </div>
+            <p v-if="record.handoverLocation" class="remark">取还地点：{{ record.handoverLocation }}</p>
+            <p v-if="record.handoverCode" class="remark">交接码：{{ record.handoverCode }}</p>
             <p v-if="record.remark" class="remark">备注：{{ record.remark }}</p>
           </div>
           <div class="record-actions">
@@ -378,7 +449,7 @@ watch(
             <el-button v-if="record.status === 0" size="small" plain @click="reject(record)">
               驳回
             </el-button>
-            <el-button v-if="record.canReturn" size="small" type="success" @click="confirmReturn(record)">
+            <el-button v-if="record.canRequestReturn" size="small" type="success" @click="requestReturn(record)">
               确认归还
             </el-button>
             <el-button v-if="record.canReportAbnormal" size="small" type="warning" plain @click="openAbnormal(record)">
@@ -455,6 +526,41 @@ watch(
         </div>
       </section>
 
+      <section v-else-if="activeTab === 'review'" class="list">
+        <article v-for="item in reviews" :key="item.borrowId" class="record gl-card fade-up">
+          <div class="record-cover">
+            <img v-if="item.itemCover" :src="item.itemCover" :alt="item.itemTitle" />
+            <el-icon v-else :size="22"><Picture /></el-icon>
+          </div>
+          <div class="record-main">
+            <div class="record-head">
+              <h4>{{ item.itemTitle }}</h4>
+              <el-tag type="success" effect="light" round size="small">待评价</el-tag>
+            </div>
+            <p class="record-sub">评价对象 {{ item.targetUserName }}</p>
+            <p class="remark">归还于 {{ formatDateTime(item.actualReturnTime) }}</p>
+          </div>
+          <div class="record-actions">
+            <el-button size="small" type="primary" @click="openReview(item)">评价</el-button>
+          </div>
+        </article>
+        <EmptyState
+          v-if="!reviews.length"
+          title="没有待评价记录"
+          description="归还完成的借用可以互相评价，帮助建立更可信的共享环境。"
+        />
+        <div v-if="reviewTotal > PAGE_SIZE" class="list-pager">
+          <el-pagination
+            background
+            layout="prev, pager, next"
+            :total="reviewTotal"
+            :page-size="PAGE_SIZE"
+            :current-page="reviewPage"
+            @current-change="changeReviewPage"
+          />
+        </div>
+      </section>
+
       <section v-else class="list">
         <article v-for="record in abnormals" :key="record.id" class="abnormal gl-card fade-up">
           <div class="abnormal-head">
@@ -498,13 +604,35 @@ watch(
       :item-title="abnormalTitle"
       @success="reloadAll"
     />
+
+    <el-dialog v-model="reviewVisible" title="评价借用" width="440px" :close-on-click-modal="false">
+      <p class="review-target">
+        《{{ reviewTarget?.itemTitle }}》 · 评价对象 {{ reviewTarget?.targetUserName }}
+      </p>
+      <div class="review-rating">
+        <span>综合评分</span>
+        <el-rate v-model="reviewForm.rating" :max="5" />
+      </div>
+      <el-input
+        v-model="reviewForm.content"
+        type="textarea"
+        :rows="4"
+        maxlength="500"
+        show-word-limit
+        placeholder="说说这次借用体验，例如：物品状态、沟通情况、是否按时归还"
+      />
+      <template #footer>
+        <el-button @click="reviewVisible = false">取消</el-button>
+        <el-button type="primary" :loading="reviewSubmitting" @click="submitReview">提交评价</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <style scoped>
 .stat-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 14px;
   margin-bottom: 22px;
 }
@@ -539,6 +667,9 @@ watch(
 }
 .mini-card.rose {
   border-left-color: #ef4444;
+}
+.mini-card.green {
+  border-left-color: #10b981;
 }
 
 .tabs {
@@ -580,6 +711,24 @@ watch(
 
 .loading-card {
   padding: 22px;
+}
+
+.review-target {
+  color: var(--gl-text-2);
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.review-rating {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.review-rating span {
+  color: var(--gl-text-2);
+  font-size: 13px;
 }
 
 .list,

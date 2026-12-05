@@ -12,6 +12,8 @@ export interface BorrowRecord {
   startTime: string
   endTime: string
   actualReturnTime?: string
+  handoverCode?: string
+  handoverLocation?: string
   createTime: string
   status: number
   statusDesc: string
@@ -21,6 +23,7 @@ export interface BorrowRecord {
   cancelReason?: string
   canCancel: boolean
   canLend: boolean
+  canRequestReturn: boolean
   canReturn: boolean
   canReportAbnormal: boolean
 }

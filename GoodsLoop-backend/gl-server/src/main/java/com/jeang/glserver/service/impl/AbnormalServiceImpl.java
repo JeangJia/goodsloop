@@ -52,7 +52,9 @@ public class AbnormalServiceImpl implements AbnormalService {
             throw new BaseException(MessageConstant.RESERVATION_NOT_FOUND);
         }
         BorrowStatus status = BorrowStatus.of(record.getStatus());
-        if (status != BorrowStatus.BORROWED && status != BorrowStatus.RETURNED) {
+        if (status != BorrowStatus.BORROWED
+                && status != BorrowStatus.RETURN_REQUESTED
+                && status != BorrowStatus.RETURNED) {
             throw new BaseException(MessageConstant.ABNORMAL_BORROW_REQUIRED);
         }
         Long currentId = BaseContext.getCurrentId();

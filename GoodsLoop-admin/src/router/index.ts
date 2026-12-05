@@ -40,10 +40,22 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '统计看板' },
       },
       {
+        path: 'items',
+        name: 'AdminItems',
+        component: () => import('@/views/items.vue'),
+        meta: { title: '所有物品' },
+      },
+      {
         path: 'users',
         name: 'AdminUsers',
         component: () => import('@/views/users.vue'),
         meta: { title: '用户管理' },
+      },
+      {
+        path: 'logs',
+        name: 'AdminLogs',
+        component: () => import('@/views/logs.vue'),
+        meta: { title: '操作日志' },
       },
       {
         path: 'categories',

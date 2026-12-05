@@ -48,4 +48,11 @@ public class AdminItemController {
         itemService.audit(auditDTO);
         return Result.success();
     }
+
+    @PutMapping("/{id}/off-shelf")
+    @Operation(summary = "管理员下架物品")
+    public Result<String> offShelf(@PathVariable Long id) {
+        itemService.offShelfByAdmin(id);
+        return Result.success();
+    }
 }

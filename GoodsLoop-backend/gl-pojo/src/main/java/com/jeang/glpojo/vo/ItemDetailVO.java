@@ -49,6 +49,8 @@ public class ItemDetailVO implements Serializable {
 
     private String borrowNote;
 
+    private String pickupLocation;
+
     private Integer status;
 
     private String statusDesc;

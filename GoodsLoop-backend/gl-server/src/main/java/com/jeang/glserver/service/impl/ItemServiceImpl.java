@@ -28,6 +28,7 @@ import com.jeang.glserver.mapper.BorrowRecordMapper;
 import com.jeang.glserver.mapper.ItemCategoryMapper;
 import com.jeang.glserver.mapper.ItemFavoriteMapper;
 import com.jeang.glserver.mapper.ShareItemMapper;
+import com.jeang.glserver.service.AdminLogService;
 import com.jeang.glserver.service.ItemService;
 import com.jeang.glserver.service.NotificationService;
 import lombok.extern.slf4j.Slf4j;
@@ -65,6 +66,9 @@ public class ItemServiceImpl implements ItemService {
 
     @Autowired
     private NotificationService notificationService;
+
+    @Autowired
+    private AdminLogService adminLogService;
 
     @Override
     public PageResult pageQuery(ItemPageQueryDTO queryDTO) {
@@ -137,6 +141,7 @@ public class ItemServiceImpl implements ItemService {
                 .deposit(itemDTO.getDeposit() == null ? BigDecimal.ZERO : itemDTO.getDeposit())
                 .itemValue(itemDTO.getItemValue() == null ? BigDecimal.ZERO : itemDTO.getItemValue())
                 .borrowNote(itemDTO.getBorrowNote())
+                .pickupLocation(itemDTO.getPickupLocation())
                 .status(ItemStatus.PENDING.getCode())
                 .borrowCount(0)
                 .deleted(0)
@@ -173,6 +178,7 @@ public class ItemServiceImpl implements ItemService {
                 .set(ShareItem::getDeposit, itemDTO.getDeposit() == null ? BigDecimal.ZERO : itemDTO.getDeposit())
                 .set(ShareItem::getItemValue, itemDTO.getItemValue() == null ? BigDecimal.ZERO : itemDTO.getItemValue())
                 .set(ShareItem::getBorrowNote, itemDTO.getBorrowNote())
+                .set(ShareItem::getPickupLocation, itemDTO.getPickupLocation())
                 .set(ShareItem::getStatus, ItemStatus.PENDING.getCode())
                 .set(ShareItem::getAuditRemark, null)
                 .set(ShareItem::getUpdateTime, now));
@@ -213,6 +219,38 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public void offShelfByAdmin(Long id) {
+        ShareItem item = shareItemMapper.selectByIdForUpdate(id);
+        if (item == null) {
+            throw new ItemNotFoundException(MessageConstant.ITEM_NOT_FOUND);
+        }
+        if (item.getStatus() == ItemStatus.LENT.getCode()) {
+            throw new BaseException("物品借出中，暂不可下架");
+        }
+        if (hasActiveReservation(id)) {
+            throw new BaseException("物品存在有效预约，暂不可下架");
+        }
+        int rows = shareItemMapper.update(null, Wrappers.<ShareItem>lambdaUpdate()
+                .eq(ShareItem::getId, id)
+                .in(ShareItem::getStatus,
+                        ItemStatus.PENDING.getCode(),
+                        ItemStatus.AVAILABLE.getCode(),
+                        ItemStatus.REJECTED.getCode())
+                .set(ShareItem::getStatus, ItemStatus.OFF_SHELF.getCode())
+                .set(ShareItem::getUpdateTime, LocalDateTime.now()));
+        if (rows == 0) {
+            throw new BaseException("当前状态不允许下架");
+        }
+        notificationService.sendAfterCommit(item.getOwnerId(), NotificationType.SYSTEM,
+                "物品已被管理员下架",
+                "《" + item.getTitle() + "》已被管理员下架，如有疑问请联系管理员。",
+                NotificationRelatedType.ITEM, id);
+        log.info("管理员 {} 下架物品 {}", BaseContext.getCurrentId(), id);
+        adminLogService.record("下架物品", "ITEM", id, "《" + item.getTitle() + "》");
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void audit(AuditDTO auditDTO) {
         ShareItem item = shareItemMapper.selectById(auditDTO.getId());
         if (item == null) {
@@ -248,6 +286,8 @@ public class ItemServiceImpl implements ItemService {
                     NotificationRelatedType.ITEM, item.getId());
         }
         log.info("管理员 {} 审核物品 {} 结果：{}", BaseContext.getCurrentId(), item.getId(), targetStatus);
+        adminLogService.record(Boolean.TRUE.equals(auditDTO.getApproved()) ? "审核通过" : "审核驳回",
+                "ITEM", item.getId(), "《" + item.getTitle() + "》");
     }
 
     @Override

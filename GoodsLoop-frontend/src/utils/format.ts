@@ -46,6 +46,8 @@ export function borrowStatusMeta(status?: number | null): StatusMeta {
       return { text: '已取消', type: 'info' }
     case 4:
       return { text: '已驳回', type: 'danger' }
+    case 5:
+      return { text: '待确认归还', type: 'primary' }
     default:
       return { text: '未知', type: 'info' }
   }

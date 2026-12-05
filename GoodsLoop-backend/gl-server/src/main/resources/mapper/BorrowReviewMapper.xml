@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jeang.glserver.mapper.BorrowReviewMapper">
+
+    <select id="selectPending" resultType="com.jeang.glpojo.vo.ReviewPendingVO">
+        SELECT
+            r.id AS borrowId,
+            i.id AS itemId,
+            i.title AS itemTitle,
+            i.cover_image AS itemCover,
+            CASE WHEN r.owner_id = #{userId} THEN r.borrower_id ELSE r.owner_id END AS targetUserId,
+            CASE WHEN r.owner_id = #{userId} THEN ub.real_name ELSE uo.real_name END AS targetUserName,
+            r.actual_return_time AS actualReturnTime
+        FROM borrow_record r
+        INNER JOIN share_item i ON i.id = r.item_id
+        INNER JOIN sys_user uo ON uo.id = r.owner_id
+        INNER JOIN sys_user ub ON ub.id = r.borrower_id
+        LEFT JOIN borrow_review v ON v.borrow_id = r.id AND v.reviewer_id = #{userId}
+        WHERE r.status = 2
+          AND (r.borrower_id = #{userId} OR r.owner_id = #{userId})
+          AND v.id IS NULL
+        ORDER BY r.actual_return_time DESC
+    </select>
+
+    <select id="selectAverageRating" resultType="java.math.BigDecimal">
+        SELECT COALESCE(AVG(rating), 0)
+        FROM borrow_review
+        WHERE target_user_id = #{userId}
+    </select>
+</mapper>

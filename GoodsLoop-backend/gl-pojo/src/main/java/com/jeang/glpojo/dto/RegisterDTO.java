@@ -21,6 +21,10 @@ public class RegisterDTO implements Serializable {
     @Size(max = 20, message = "姓名长度不能超过 20 位")
     private String realName;
 
+    @NotBlank(message = "学号不能为空")
+    @Pattern(regexp = "^[0-9A-Za-z]{4,20}$", message = "学号需为 4-20 位字母或数字")
+    private String studentNo;
+
     @NotBlank(message = "手机号不能为空")
     @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
     private String phone;

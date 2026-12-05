@@ -8,6 +8,7 @@ export interface ItemVO {
   categoryName: string
   title: string
   coverImage?: string
+  pickupLocation?: string
   conditionLevel: number
   conditionDesc: string
   deposit: number
@@ -54,6 +55,7 @@ export interface ItemForm {
   deposit: number
   itemValue: number
   borrowNote: string
+  pickupLocation: string
 }
 
 export interface Category {

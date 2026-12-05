@@ -10,6 +10,7 @@ public class MessageConstant {
     public static final String PASSWORD_ERROR = "密码错误";
     public static final String ACCOUNT_LOCKED = "账号已被禁用，请联系管理员";
     public static final String USERNAME_EXISTS = "用户名已存在";
+    public static final String STUDENT_NO_EXISTS = "该学号已注册";
     public static final String ID_CARD_EXISTS = "该身份证号已注册";
     public static final String PASSWORD_NOT_MATCH = "两次输入的密码不一致";
     public static final String UNKNOWN_ERROR = "系统繁忙，请稍后重试";
@@ -28,9 +29,11 @@ public class MessageConstant {
     public static final String RESERVATION_NOT_FOUND = "预约记录不存在";
     public static final String RESERVATION_STATE_INVALID = "当前预约状态不允许该操作";
     public static final String RESERVATION_EXPIRED = "预约时段已过期，无法确认借出";
+    public static final String OVERDUE_BORROW_RESTRICTED = "存在逾期未归还的借用，请先归还后再预约";
     public static final String CANNOT_RESERVE_SELF = "不能预约自己发布的物品";
 
     public static final String BORROW_STATE_INVALID = "借用状态已变更，请刷新后重试";
+    public static final String ONLY_ADMIN_CONFIRM_RETURN = "仅管理员可确认归还";
     public static final String ABNORMAL_NOT_FOUND = "异常记录不存在";
     public static final String NOTIFICATION_NOT_FOUND = "通知不存在";
     public static final String ABNORMAL_BORROW_REQUIRED = "仅借用中或已归还的记录可登记异常";

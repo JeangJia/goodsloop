@@ -13,8 +13,11 @@ public class BorrowPageQueryDTO implements Serializable {
 
     private Integer pageSize = 10;
 
-    @Schema(description = "状态：0-待借出，1-借用中，2-已归还，3-已取消，4-已驳回")
+    @Schema(description = "状态：0-待借出，1-借用中，2-已归还，3-已取消，4-已驳回，5-待确认归还")
     private Integer status;
+
+    @Schema(hidden = true)
+    private Boolean excludeReturned;
 
     private Long itemId;
 

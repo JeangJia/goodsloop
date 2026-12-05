@@ -38,8 +38,12 @@ public class BorrowRecord implements Serializable {
 
     private LocalDateTime actualReturnTime;
 
+    private String handoverCode;
+
+    private String handoverLocation;
+
     /**
-     * 状态：0-待借出，1-借用中，2-已归还，3-已取消，4-已驳回
+     * 状态：0-待借出，1-借用中，2-已归还，3-已取消，4-已驳回，5-待确认归还
      */
     private Integer status;
 

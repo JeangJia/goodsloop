@@ -53,9 +53,9 @@ public class BorrowController {
     }
 
     @PutMapping("/{id}/return")
-    @Operation(summary = "确认归还")
-    public Result<String> returnItem(@PathVariable Long id) {
-        borrowService.returnItem(id);
+    @Operation(summary = "借用双方确认归还，等待管理员最终确认")
+    public Result<String> requestReturn(@PathVariable Long id) {
+        borrowService.requestReturn(id);
         return Result.success();
     }
 

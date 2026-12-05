@@ -16,6 +16,8 @@
             r.start_time,
             r.end_time,
             r.actual_return_time,
+            r.handover_code,
+            r.handover_location,
             r.create_time,
             r.status,
             r.remark,
@@ -27,6 +29,9 @@
         <where>
             <if test="query.status != null">
                 AND r.status = #{query.status}
+            </if>
+            <if test="query.excludeReturned != null and query.excludeReturned">
+                AND r.status != 2
             </if>
             <if test="query.itemId != null">
                 AND r.item_id = #{query.itemId}
@@ -65,6 +70,8 @@
             r.start_time,
             r.end_time,
             r.actual_return_time,
+            r.handover_code,
+            r.handover_location,
             r.create_time,
             r.status,
             r.remark,
@@ -80,14 +87,14 @@
         SELECT COUNT(*)
         FROM borrow_record
         WHERE item_id = #{itemId}
-          AND (status = 1 OR (status = 0 AND end_time &gt;= NOW()))
+          AND (status IN (1, 5) OR (status = 0 AND end_time &gt;= NOW()))
     </select>
 
     <select id="selectOccupiedSlots" resultType="com.jeang.glpojo.vo.TimeSlotVO">
         SELECT start_time, end_time, status
         FROM borrow_record
         WHERE item_id = #{itemId}
-          AND status IN (0, 1)
+          AND status IN (0, 1, 5)
           AND end_time &gt;= NOW()
         ORDER BY start_time ASC
     </select>
@@ -96,7 +103,7 @@
         SELECT COUNT(*)
         FROM borrow_record
         WHERE item_id = #{itemId}
-          AND status IN (0, 1)
+          AND status IN (0, 1, 5)
           AND start_time &lt; #{endTime}
           AND end_time &gt; #{startTime}
     </select>

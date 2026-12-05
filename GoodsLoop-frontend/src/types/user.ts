@@ -10,6 +10,7 @@ export interface LoginForm {
 export interface RegisterForm {
   username: string
   realName: string
+  studentNo: string
   phone: string
   idCard: string
   email?: string

@@ -238,6 +238,14 @@ watch(() => route.params.id, load)
             </div>
           </div>
 
+          <div v-if="detail.pickupLocation" class="note location">
+            <el-icon><InfoFilled /></el-icon>
+            <div>
+              <strong>默认取还地点</strong>
+              <p>{{ detail.pickupLocation }}</p>
+            </div>
+          </div>
+
           <el-alert
             v-if="detail.status === 4 && detail.auditRemark"
             :title="`审核未通过：${detail.auditRemark}`"

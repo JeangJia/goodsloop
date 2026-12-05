@@ -23,6 +23,7 @@ import com.jeang.glpojo.entity.ShareItem;
 import com.jeang.glpojo.vo.BorrowRecordVO;
 import com.jeang.glserver.mapper.BorrowRecordMapper;
 import com.jeang.glserver.mapper.ShareItemMapper;
+import com.jeang.glserver.service.AdminLogService;
 import com.jeang.glserver.service.BorrowService;
 import com.jeang.glserver.service.NotificationService;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +35,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 @Slf4j
@@ -50,6 +52,9 @@ public class BorrowServiceImpl implements BorrowService {
 
     @Autowired
     private NotificationService notificationService;
+
+    @Autowired
+    private AdminLogService adminLogService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -75,6 +80,17 @@ public class BorrowServiceImpl implements BorrowService {
             throw new BaseException(MessageConstant.CANNOT_RESERVE_SELF);
         }
 
+        // 逾期未还时暂停新预约，归还后自动恢复
+        Long overdueCount = borrowRecordMapper.selectCount(Wrappers.<BorrowRecord>lambdaQuery()
+                .eq(BorrowRecord::getBorrowerId, borrowerId)
+                .in(BorrowRecord::getStatus,
+                        BorrowStatus.BORROWED.getCode(),
+                        BorrowStatus.RETURN_REQUESTED.getCode())
+                .lt(BorrowRecord::getEndTime, LocalDateTime.now()));
+        if (overdueCount != null && overdueCount > 0) {
+            throw new BorrowStateException(MessageConstant.OVERDUE_BORROW_RESTRICTED);
+        }
+
         Long conflict = borrowRecordMapper.countConflict(item.getId(), start, end);
         if (conflict != null && conflict > 0) {
             throw new ReservationConflictException(MessageConstant.RESERVATION_CONFLICT);
@@ -87,6 +103,7 @@ public class BorrowServiceImpl implements BorrowService {
                 .borrowerId(borrowerId)
                 .startTime(start)
                 .endTime(end)
+                .handoverLocation(item.getPickupLocation())
                 .status(BorrowStatus.PENDING.getCode())
                 .remark(reservationDTO.getRemark())
                 .createTime(current)
@@ -159,11 +176,13 @@ public class BorrowServiceImpl implements BorrowService {
             throw new BorrowStateException(MessageConstant.ITEM_NOT_AVAILABLE);
         }
 
-        // 1. 借用记录：待借出 -> 借用中
+        // 1. 借用记录：待借出 -> 借用中，并生成 6 位交接码
+        String handoverCode = String.valueOf(ThreadLocalRandom.current().nextInt(100000, 1000000));
         int recordRows = borrowRecordMapper.update(null, Wrappers.<BorrowRecord>lambdaUpdate()
                 .eq(BorrowRecord::getId, id)
                 .eq(BorrowRecord::getStatus, BorrowStatus.PENDING.getCode())
                 .set(BorrowRecord::getStatus, BorrowStatus.BORROWED.getCode())
+                .set(BorrowRecord::getHandoverCode, handoverCode)
                 .set(BorrowRecord::getUpdateTime, now));
         if (recordRows == 0) {
             throw new BorrowStateException(MessageConstant.BORROW_STATE_INVALID);
@@ -181,17 +200,59 @@ public class BorrowServiceImpl implements BorrowService {
         }
         notificationService.sendAfterCommit(record.getBorrowerId(), NotificationType.BORROW_LENT,
                 "物品已借出",
-                "物主已确认《" + item.getTitle() + "》借出，请按约定时间归还。",
+                "物主已确认《" + item.getTitle() + "》借出，交接码 " + handoverCode
+                        + "，请按约定时间归还。",
                 NotificationRelatedType.BORROW, id);
         log.info("借用记录 {} 借出成功，物品 {} 状态更新为借出中", id, record.getItemId());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void returnItem(Long id) {
-        BorrowRecord record = getOwnedRecord(id);
+    public void requestReturn(Long id) {
+        BorrowRecord record = borrowRecordMapper.selectById(id);
+        if (record == null) {
+            throw new BaseException(MessageConstant.RESERVATION_NOT_FOUND);
+        }
+        Long currentId = BaseContext.getCurrentId();
+        boolean isBorrower = currentId != null && currentId.equals(record.getBorrowerId());
+        boolean isOwner = currentId != null && currentId.equals(record.getOwnerId());
+        if (!isBorrower && !isOwner) {
+            throw new BaseException("仅借用双方可发起归还确认");
+        }
         BorrowStatus status = BorrowStatus.of(record.getStatus());
-        if (status == null || !status.canReturn()) {
+        if (status == null || !status.canRequestReturn()) {
+            throw new BorrowStateException(MessageConstant.RESERVATION_STATE_INVALID);
+        }
+        int rows = borrowRecordMapper.update(null, Wrappers.<BorrowRecord>lambdaUpdate()
+                .eq(BorrowRecord::getId, id)
+                .eq(BorrowRecord::getStatus, BorrowStatus.BORROWED.getCode())
+                .set(BorrowRecord::getStatus, BorrowStatus.RETURN_REQUESTED.getCode())
+                .set(BorrowRecord::getUpdateTime, LocalDateTime.now()));
+        if (rows == 0) {
+            throw new BorrowStateException(MessageConstant.BORROW_STATE_INVALID);
+        }
+        ShareItem item = shareItemMapper.selectById(record.getItemId());
+        String itemTitle = item == null ? "物品" : "《" + item.getTitle() + "》";
+        Long targetUserId = isBorrower ? record.getOwnerId() : record.getBorrowerId();
+        notificationService.sendAfterCommit(targetUserId, NotificationType.RETURN_REQUESTED,
+                "归还待确认",
+                "对方已确认归还" + itemTitle + "，等待管理员最终确认。",
+                NotificationRelatedType.BORROW, id);
+        log.info("用户 {} 发起借用记录 {} 的归还确认", currentId, id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void returnItem(Long id) {
+        if (!UserRole.isAdmin(BaseContext.getCurrentRole())) {
+            throw new BaseException(MessageConstant.ONLY_ADMIN_CONFIRM_RETURN);
+        }
+        BorrowRecord record = borrowRecordMapper.selectById(id);
+        if (record == null) {
+            throw new BaseException(MessageConstant.RESERVATION_NOT_FOUND);
+        }
+        BorrowStatus status = BorrowStatus.of(record.getStatus());
+        if (status == null || !status.canConfirmReturn()) {
             throw new BorrowStateException(MessageConstant.RESERVATION_STATE_INVALID);
         }
         LocalDateTime now = LocalDateTime.now();
@@ -208,7 +269,7 @@ public class BorrowServiceImpl implements BorrowService {
         // 1. 借用记录：借用中 -> 已归还
         int recordRows = borrowRecordMapper.update(null, Wrappers.<BorrowRecord>lambdaUpdate()
                 .eq(BorrowRecord::getId, id)
-                .eq(BorrowRecord::getStatus, BorrowStatus.BORROWED.getCode())
+                .eq(BorrowRecord::getStatus, BorrowStatus.RETURN_REQUESTED.getCode())
                 .set(BorrowRecord::getStatus, BorrowStatus.RETURNED.getCode())
                 .set(BorrowRecord::getActualReturnTime, now)
                 .set(BorrowRecord::getUpdateTime, now));
@@ -229,7 +290,13 @@ public class BorrowServiceImpl implements BorrowService {
                 "物品已归还",
                 "《" + item.getTitle() + "》已完成归还，感谢你的使用。",
                 NotificationRelatedType.BORROW, id);
-        log.info("借用记录 {} 归还成功，物品 {} 状态更新为可借", id, record.getItemId());
+        notificationService.sendAfterCommit(record.getOwnerId(), NotificationType.BORROW_RETURNED,
+                "归还已确认",
+                "《" + item.getTitle() + "》已由管理员确认归还，物品恢复可借。",
+                NotificationRelatedType.BORROW, id);
+        log.info("管理员 {} 确认借用记录 {} 归还，物品 {} 状态更新为可借",
+                BaseContext.getCurrentId(), id, record.getItemId());
+        adminLogService.record("确认归还", "BORROW", id, "《" + item.getTitle() + "》");
     }
 
     @Override
@@ -267,6 +334,10 @@ public class BorrowServiceImpl implements BorrowService {
     @Override
     public PageResult pageMine(BorrowPageQueryDTO queryDTO) {
         queryDTO.setBorrowerId(BaseContext.getCurrentId());
+        // 我的借用默认不展示已归还记录；显式按状态查询时保留筛选语义
+        if (queryDTO.getStatus() == null) {
+            queryDTO.setExcludeReturned(true);
+        }
         return doPage(queryDTO);
     }
 
@@ -343,12 +414,18 @@ public class BorrowServiceImpl implements BorrowService {
                 && vo.getEndTime() != null
                 && vo.getEndTime().isBefore(now);
         boolean reportable = status != null
-                && (status == BorrowStatus.BORROWED.getCode() || status == BorrowStatus.RETURNED.getCode());
+                && (status == BorrowStatus.BORROWED.getCode()
+                || status == BorrowStatus.RETURN_REQUESTED.getCode()
+                || status == BorrowStatus.RETURNED.getCode());
 
         vo.setCanCancel(status != null && status == BorrowStatus.PENDING.getCode() && (isBorrower || admin));
         vo.setCanLend(status != null && status == BorrowStatus.PENDING.getCode() && !expiredPending && (isOwner || admin));
-        vo.setCanReturn(status != null && status == BorrowStatus.BORROWED.getCode() && (isOwner || admin));
-        // 已归还后发现损坏等情况仍允许补登异常，与后端登记规则保持一致
+        vo.setCanRequestReturn(status != null
+                && status == BorrowStatus.BORROWED.getCode()
+                && (isBorrower || isOwner));
+        // 最终归还仅管理员可确认，借用双方只负责发起归还确认
+        vo.setCanReturn(status != null && status == BorrowStatus.RETURN_REQUESTED.getCode() && admin);
+        // 归还申请与已归还状态均允许补登异常，与后端登记规则保持一致
         vo.setCanReportAbnormal(reportable && (isBorrower || isOwner));
     }
 }

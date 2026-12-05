@@ -28,7 +28,12 @@ public interface BorrowService {
     void lend(Long id);
 
     /**
-     * 确认归还（借用中 -> 已归还，同事务更新物品状态）
+     * 借用双方发起归还确认（借用中 -> 待确认归还）
+     */
+    void requestReturn(Long id);
+
+    /**
+     * 管理员最终确认归还（待确认归还 -> 已归还，同事务更新物品状态）
      */
     void returnItem(Long id);
 

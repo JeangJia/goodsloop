@@ -3,8 +3,10 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowDown,
+  Box,
   Checked,
   DataLine,
+  Document,
   Grid,
   Management,
   Menu,
@@ -43,8 +45,10 @@ const menuItems = [
   { path: '/audit', label: '物品审核', icon: Checked, hint: '审核学生提交的闲置' },
   { path: '/records', label: '借用记录', icon: Tickets, hint: '借用与异常流水' },
   { path: '/statistics', label: '统计看板', icon: DataLine, hint: '流转数据洞察' },
+  { path: '/items', label: '所有物品', icon: Box, hint: '全平台物品管理' },
   { path: '/categories', label: '分类管理', icon: Grid, hint: '物品分类维护' },
   { path: '/users', label: '用户管理', icon: User, hint: '账号与状态' },
+  { path: '/logs', label: '操作日志', icon: Document, hint: '管理员操作追溯' },
 ]
 
 const currentTitle = computed(() => (route.meta.title as string) || '管理控制台')

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.jeang.glcommon.constant.MessageConstant;
 import com.jeang.glcommon.context.BaseContext;
+import com.jeang.glcommon.enumeration.UserRole;
 import com.jeang.glcommon.exception.BaseException;
 import com.jeang.glcommon.exception.BorrowStateException;
 import com.jeang.glcommon.exception.ReservationConflictException;
@@ -54,6 +55,9 @@ class BorrowServiceImplTest {
 
     @Mock
     private NotificationService notificationService;
+
+    @Mock
+    private AdminLogService adminLogService;
 
     @InjectMocks
     private BorrowServiceImpl borrowService;
@@ -117,6 +121,20 @@ class BorrowServiceImplTest {
         BaseException ex = assertThrows(BaseException.class,
                 () -> borrowService.reserve(reservation(LocalDateTime.now().plusDays(1), LocalDateTime.now().plusDays(2))));
         assertEquals(MessageConstant.CANNOT_RESERVE_SELF, ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("异常：存在逾期未归还记录时禁止新预约")
+    void reserveRejectsOverdueBorrower() {
+        BaseContext.setCurrentId(3L);
+        when(shareItemMapper.selectByIdForUpdate(1L)).thenReturn(availableItem());
+        when(borrowRecordMapper.selectCount(any())).thenReturn(1L);
+
+        BaseException ex = assertThrows(BaseException.class,
+                () -> borrowService.reserve(reservation(LocalDateTime.now().plusDays(1), LocalDateTime.now().plusDays(2))));
+
+        assertEquals(MessageConstant.OVERDUE_BORROW_RESTRICTED, ex.getMessage());
+        verify(borrowRecordMapper, never()).insert(any(BorrowRecord.class));
     }
 
     @Test
@@ -210,11 +228,28 @@ class BorrowServiceImplTest {
     }
 
     @Test
-    @DisplayName("正常：归还时同事务更新借用记录与物品状态")
-    void returnUpdatesRecordAndItem() {
-        BaseContext.setCurrentId(2L);
+    @DisplayName("正常：借用双方发起归还确认后进入待确认归还")
+    void requestReturnChangesStatus() {
+        BaseContext.setCurrentId(3L);
+        BaseContext.setCurrentRole(UserRole.STUDENT.getCode());
         BorrowRecord record = BorrowRecord.builder()
                 .id(8L).itemId(1L).ownerId(2L).borrowerId(3L).status(1).build();
+        when(borrowRecordMapper.selectById(8L)).thenReturn(record);
+        when(borrowRecordMapper.update(any(), any())).thenReturn(1);
+
+        borrowService.requestReturn(8L);
+
+        verify(borrowRecordMapper).update(any(), any());
+        verify(shareItemMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("正常：管理员待确认归还后同事务更新借用记录与物品状态")
+    void returnUpdatesRecordAndItem() {
+        BaseContext.setCurrentId(1L);
+        BaseContext.setCurrentRole(UserRole.ADMIN.getCode());
+        BorrowRecord record = BorrowRecord.builder()
+                .id(8L).itemId(1L).ownerId(2L).borrowerId(3L).status(5).build();
         when(borrowRecordMapper.selectById(8L)).thenReturn(record);
         when(shareItemMapper.selectByIdForUpdate(1L)).thenReturn(ShareItem.builder()
                 .id(1L).ownerId(2L).status(2).build());
@@ -228,14 +263,27 @@ class BorrowServiceImplTest {
     }
 
     @Test
-    @DisplayName("边界：非物主不能确认归还")
-    void returnRejectsNonOwner() {
-        BaseContext.setCurrentId(99L);
+    @DisplayName("异常：借用中尚未发起归还确认时管理员不能直接确认归还")
+    void returnRequiresReturnRequest() {
+        BaseContext.setCurrentId(1L);
+        BaseContext.setCurrentRole(UserRole.ADMIN.getCode());
         BorrowRecord record = BorrowRecord.builder()
-                .id(7L).itemId(1L).ownerId(2L).borrowerId(3L).status(1).build();
-        when(borrowRecordMapper.selectById(7L)).thenReturn(record);
+                .id(8L).itemId(1L).ownerId(2L).borrowerId(3L).status(1).build();
+        when(borrowRecordMapper.selectById(8L)).thenReturn(record);
 
-        assertThrows(BaseException.class, () -> borrowService.returnItem(7L));
+        assertThrows(BorrowStateException.class, () -> borrowService.returnItem(8L));
+        verify(shareItemMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("边界：非管理员不能确认最终归还")
+    void returnRejectsNonAdmin() {
+        BaseContext.setCurrentId(3L);
+        BaseContext.setCurrentRole(UserRole.STUDENT.getCode());
+
+        BaseException ex = assertThrows(BaseException.class, () -> borrowService.returnItem(7L));
+
+        assertEquals(MessageConstant.ONLY_ADMIN_CONFIRM_RETURN, ex.getMessage());
         verify(shareItemMapper, never()).update(any(), any());
     }
 

@@ -48,3 +48,16 @@ export interface ProfileForm {
   phone?: string
   avatar?: string
 }
+
+export interface UserCredit {
+  userId: number
+  username: string
+  realName: string
+  avatar?: string
+  creditScore: number
+  reviewCount: number
+  averageRating: number
+  overdueCount: number
+  abnormalCount: number
+  completedBorrowCount: number
+}

@@ -8,6 +8,7 @@ import com.jeang.glpojo.dto.CategoryDTO;
 import com.jeang.glpojo.entity.ItemCategory;
 import com.jeang.glserver.mapper.ItemCategoryMapper;
 import com.jeang.glserver.mapper.ShareItemMapper;
+import com.jeang.glserver.service.AdminLogService;
 import com.jeang.glserver.service.CategoryService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,9 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Autowired
     private ShareItemMapper shareItemMapper;
+
+    @Autowired
+    private AdminLogService adminLogService;
 
     @Override
     public List<ItemCategory> listEnabled() {
@@ -56,6 +60,7 @@ public class CategoryServiceImpl implements CategoryService {
                 .updateTime(now)
                 .build();
         categoryMapper.insert(category);
+        adminLogService.record("新增分类", "CATEGORY", category.getId(), category.getName());
         log.info("新增物品分类：{}", category.getName());
     }
 
@@ -79,6 +84,7 @@ public class CategoryServiceImpl implements CategoryService {
                 .updateTime(LocalDateTime.now())
                 .build();
         categoryMapper.updateById(update);
+        adminLogService.record("编辑分类", "CATEGORY", categoryDTO.getId(), update.getName());
     }
 
     @Override
@@ -94,6 +100,7 @@ public class CategoryServiceImpl implements CategoryService {
             throw new DeletionNotAllowedException("该分类下存在物品，无法删除");
         }
         categoryMapper.deleteById(id);
+        adminLogService.record("删除分类", "CATEGORY", id, category.getName());
         log.info("删除物品分类：{}", id);
     }
 

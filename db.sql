@@ -12,6 +12,8 @@ USE `goodsloop`;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS `admin_operation_log`;
+DROP TABLE IF EXISTS `borrow_review`;
 DROP TABLE IF EXISTS `user_notification`;
 DROP TABLE IF EXISTS `item_favorite`;
 DROP TABLE IF EXISTS `abnormal_record`;
@@ -41,6 +43,7 @@ CREATE TABLE `sys_user` (
     `update_time` DATETIME     NOT NULL COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_username` (`username`),
+    UNIQUE KEY `uk_student_no` (`student_no`),
     UNIQUE KEY `uk_id_card` (`id_card`),
     KEY `idx_role` (`role`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '用户表';
@@ -74,6 +77,7 @@ CREATE TABLE `share_item` (
     `deposit`         DECIMAL(10, 2) NOT NULL DEFAULT 0.00 COMMENT '押金（仅展示）',
     `item_value`      DECIMAL(10, 2) NOT NULL DEFAULT 0.00 COMMENT '物品价值（仅展示）',
     `borrow_note`     VARCHAR(500)   DEFAULT NULL COMMENT '可借说明',
+    `pickup_location` VARCHAR(100)   DEFAULT NULL COMMENT '默认取还地点',
     `status`          TINYINT        NOT NULL DEFAULT 0 COMMENT '状态：0-待审核，1-可借，2-借出中，3-已下架，4-已驳回',
     `audit_remark`    VARCHAR(255)   DEFAULT NULL COMMENT '审核意见',
     `borrow_count`    INT            NOT NULL DEFAULT 0 COMMENT '累计借出次数',
@@ -99,7 +103,9 @@ CREATE TABLE `borrow_record` (
     `start_time`         DATETIME     NOT NULL COMMENT '预约开始时间',
     `end_time`           DATETIME     NOT NULL COMMENT '预约结束时间',
     `actual_return_time` DATETIME     DEFAULT NULL COMMENT '实际归还时间',
-    `status`             TINYINT      NOT NULL DEFAULT 0 COMMENT '状态：0-待借出，1-借用中，2-已归还，3-已取消，4-已驳回',
+    `handover_code`      VARCHAR(6)    DEFAULT NULL COMMENT '交接码',
+    `handover_location`  VARCHAR(100)  DEFAULT NULL COMMENT '交接地点快照',
+    `status`             TINYINT      NOT NULL DEFAULT 0 COMMENT '状态：0-待借出，1-借用中，2-已归还，3-已取消，4-已驳回，5-待确认归还',
     `remark`             VARCHAR(500) DEFAULT NULL COMMENT '借用备注',
     `cancel_reason`      VARCHAR(255) DEFAULT NULL COMMENT '取消/驳回原因',
     `create_time`        DATETIME     NOT NULL COMMENT '创建时间',
@@ -139,7 +145,43 @@ CREATE TABLE `abnormal_record` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '异常记录表';
 
 -- -------------------------------------------------------------
--- 6. 物品收藏表（用户与物品多对多）
+-- 6. 归还评价表（借用双方互相评价）
+-- -------------------------------------------------------------
+CREATE TABLE `borrow_review` (
+    `id`              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `borrow_id`       BIGINT       NOT NULL COMMENT '借用记录ID',
+    `reviewer_id`     BIGINT       NOT NULL COMMENT '评价人ID',
+    `target_user_id`  BIGINT       NOT NULL COMMENT '被评价人ID',
+    `rating`          TINYINT      NOT NULL COMMENT '评分：1-5',
+    `content`         VARCHAR(500) DEFAULT NULL COMMENT '评价内容',
+    `create_time`     DATETIME     NOT NULL COMMENT '评价时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_borrow_reviewer` (`borrow_id`, `reviewer_id`),
+    KEY `idx_review_target` (`target_user_id`),
+    CONSTRAINT `fk_review_borrow` FOREIGN KEY (`borrow_id`) REFERENCES `borrow_record` (`id`),
+    CONSTRAINT `fk_review_reviewer` FOREIGN KEY (`reviewer_id`) REFERENCES `sys_user` (`id`),
+    CONSTRAINT `fk_review_target` FOREIGN KEY (`target_user_id`) REFERENCES `sys_user` (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '归还评价表';
+
+-- -------------------------------------------------------------
+-- 7. 管理员操作日志
+-- -------------------------------------------------------------
+CREATE TABLE `admin_operation_log` (
+    `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `admin_id`    BIGINT       NOT NULL COMMENT '管理员ID',
+    `admin_name`  VARCHAR(50)  NOT NULL COMMENT '管理员名称快照',
+    `action`      VARCHAR(50)  NOT NULL COMMENT '操作动作',
+    `target_type` VARCHAR(30)  NOT NULL COMMENT '目标类型',
+    `target_id`   BIGINT       DEFAULT NULL COMMENT '目标ID',
+    `detail`      VARCHAR(500) DEFAULT NULL COMMENT '操作详情',
+    `create_time` DATETIME     NOT NULL COMMENT '操作时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_log_admin_time` (`admin_id`, `create_time`),
+    KEY `idx_log_action` (`action`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '管理员操作日志表';
+
+-- -------------------------------------------------------------
+-- 8. 物品收藏表（用户与物品多对多）
 -- -------------------------------------------------------------
 CREATE TABLE `item_favorite` (
     `id`          BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -205,6 +247,11 @@ INSERT INTO `share_item` (`id`, `owner_id`, `category_id`, `title`, `description
 (9, 2, 1, 'Kindle Paperwhite 4', '8G 墨水屏阅读器，含保护套，续航良好。', 'https://images.unsplash.com/photo-1592496431122-2349e0fbc666?w=800&q=80', 2, 50.00, 600.00, '请勿刷机，归还前请退出个人账号。', 1, '审核通过', 0, 0, '2026-07-18 10:30:00', '2026-12-01 09:00:00'),
 (10, 3, 3, '斯伯丁 7 号篮球', '室内外两用，气密性良好。', 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=800&q=80', 4, 0.00, 150.00, '请勿在粗糙水泥地长时间使用。', 4, '物品图片与描述不符，请补充实拍图后重新提交', 0, 0, '2026-11-18 09:20:00', '2026-11-19 10:00:00');
 
+UPDATE `share_item` SET `pickup_location` = '图书馆一楼大厅' WHERE `id` IN (1, 2, 3, 9);
+UPDATE `share_item` SET `pickup_location` = '体育馆器材室' WHERE `id` IN (4, 10);
+UPDATE `share_item` SET `pickup_location` = '学生活动中心' WHERE `id` IN (5, 6);
+UPDATE `share_item` SET `pickup_location` = '宿舍区快递点' WHERE `id` IN (7, 8);
+
 INSERT INTO `borrow_record` (`id`, `item_id`, `owner_id`, `borrower_id`, `start_time`, `end_time`, `actual_return_time`, `status`, `remark`, `cancel_reason`, `create_time`, `update_time`) VALUES
 (1, 2, 2, 3, '2026-11-28 09:00:00', '2026-12-05 18:00:00', NULL, 1, '学院宣传片拍摄使用', NULL, '2026-11-26 20:15:00', '2026-11-28 09:05:00'),
 (2, 1, 2, 4, '2026-10-10 09:00:00', '2026-10-12 18:00:00', '2026-10-12 17:30:00', 2, '社团秋游拍摄', NULL, '2026-10-05 12:00:00', '2026-10-12 17:30:00'),
@@ -242,4 +289,4 @@ INSERT INTO `user_notification` (`id`, `user_id`, `type`, `title`, `content`, `r
 
 SET FOREIGN_KEY_CHECKS = 1;
 
--- 校验：7 张业务表，share_item / borrow_record / abnormal_record / item_favorite / user_notification 共 11 个外键关联
+-- 校验：9 张业务表，share_item / borrow_record / abnormal_record / borrow_review / item_favorite / user_notification 共 14 个外键关联

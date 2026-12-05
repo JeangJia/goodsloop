@@ -42,6 +42,10 @@ public class BorrowRecordVO implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm")
     private LocalDateTime actualReturnTime;
 
+    private String handoverCode;
+
+    private String handoverLocation;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm")
     private LocalDateTime createTime;
 
@@ -62,6 +66,8 @@ public class BorrowRecordVO implements Serializable {
     private Boolean canCancel;
 
     private Boolean canLend;
+
+    private Boolean canRequestReturn;
 
     private Boolean canReturn;
 

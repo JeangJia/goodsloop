@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -47,9 +48,10 @@ public class AdminBorrowController {
     }
 
     @PutMapping("/{id}/return")
-    @Operation(summary = "管理端确认归还")
-    public Result<String> returnItem(@PathVariable Long id) {
-        borrowService.returnItem(id);
+    @Operation(summary = "管理端确认归还（需核对交接码）")
+    public Result<String> returnItem(@PathVariable Long id,
+                                     @RequestParam(required = false) String handoverCode) {
+        borrowService.returnItem(id, handoverCode);
         return Result.success();
     }
 }

@@ -33,6 +33,11 @@ public class AbnormalRecord implements Serializable {
     private Long userId;
 
     /**
+     * 责任方用户ID，由管理员处理时判定；为空表示未判定责任
+     */
+    private Long responsibleUserId;
+
+    /**
      * 1-损坏，2-丢失，3-逾期，4-其他
      */
     private Integer type;

@@ -30,6 +30,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -203,6 +204,9 @@ public class BorrowServiceImpl implements BorrowService {
                 "物主已确认《" + item.getTitle() + "》借出，交接码 " + handoverCode
                         + "，请按约定时间归还。",
                 NotificationRelatedType.BORROW, id);
+        if (UserRole.isAdmin(BaseContext.getCurrentRole())) {
+            adminLogService.record("确认借出", "BORROW", id, "《" + item.getTitle() + "》");
+        }
         log.info("借用记录 {} 借出成功，物品 {} 状态更新为借出中", id, record.getItemId());
     }
 
@@ -243,13 +247,18 @@ public class BorrowServiceImpl implements BorrowService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void returnItem(Long id) {
+    public void returnItem(Long id, String handoverCode) {
         if (!UserRole.isAdmin(BaseContext.getCurrentRole())) {
             throw new BaseException(MessageConstant.ONLY_ADMIN_CONFIRM_RETURN);
         }
         BorrowRecord record = borrowRecordMapper.selectById(id);
         if (record == null) {
             throw new BaseException(MessageConstant.RESERVATION_NOT_FOUND);
+        }
+        // 新流程必须核对交接码；历史数据没有交接码时保持兼容
+        if (StringUtils.hasText(record.getHandoverCode())
+                && !record.getHandoverCode().equals(handoverCode)) {
+            throw new BaseException("交接码不正确，请与借用双方核对");
         }
         BorrowStatus status = BorrowStatus.of(record.getStatus());
         if (status == null || !status.canConfirmReturn()) {
@@ -334,8 +343,8 @@ public class BorrowServiceImpl implements BorrowService {
     @Override
     public PageResult pageMine(BorrowPageQueryDTO queryDTO) {
         queryDTO.setBorrowerId(BaseContext.getCurrentId());
-        // 我的借用默认不展示已归还记录；显式按状态查询时保留筛选语义
-        if (queryDTO.getStatus() == null) {
+        // 我的借用默认不展示已归还记录；显式按状态查询或开启历史时保留完整语义
+        if (queryDTO.getStatus() == null && !Boolean.TRUE.equals(queryDTO.getIncludeReturned())) {
             queryDTO.setExcludeReturned(true);
         }
         return doPage(queryDTO);

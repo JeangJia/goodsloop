@@ -260,8 +260,27 @@ watch(() => route.params.id, load)
             <div class="owner-meta">
               <strong>{{ detail.ownerName }}</strong>
               <span>发布人 · {{ detail.ownerPhone || '未公开联系方式' }}</span>
+              <span class="owner-credit">
+                信用分 {{ detail.ownerCreditScore ?? 100 }}
+                · {{ detail.ownerAverageRating || '暂无' }} 分
+                · {{ detail.ownerReviewCount || 0 }} 条评价
+              </span>
             </div>
             <el-tag type="success" effect="light" round>校园认证</el-tag>
+          </div>
+
+          <div v-if="detail.ownerRecentReviews?.length" class="owner-reviews">
+            <div class="slots-head">
+              <strong>物主最近评价</strong>
+              <span class="dim">来自已完成借用</span>
+            </div>
+            <article v-for="review in detail.ownerRecentReviews" :key="review.id" class="owner-review">
+              <div class="owner-review-head">
+                <strong>{{ review.reviewerName }}</strong>
+                <el-rate :model-value="review.rating" disabled size="small" />
+              </div>
+              <p>{{ review.content || '未填写文字评价' }}</p>
+            </article>
           </div>
 
           <div class="slots">
@@ -581,6 +600,43 @@ watch(() => route.params.id, load)
 .owner-meta span {
   color: var(--gl-muted);
   font-size: 11px;
+}
+
+.owner-credit {
+  color: var(--gl-primary-dark) !important;
+  font-weight: 600;
+}
+
+.owner-reviews {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--gl-border);
+}
+
+.owner-review {
+  padding: 10px 0;
+}
+
+.owner-review + .owner-review {
+  border-top: 1px dashed var(--gl-border);
+}
+
+.owner-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.owner-review-head strong {
+  font-size: 12px;
+}
+
+.owner-review p {
+  margin-top: 4px;
+  color: var(--gl-text-2);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .slots-head {

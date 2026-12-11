@@ -30,6 +30,7 @@ export interface BorrowRecord {
 
 export interface BorrowQuery extends PageQuery {
   status?: number | ''
+  includeReturned?: boolean
   itemId?: number
   keyword?: string
   startDate?: string
@@ -53,6 +54,12 @@ export interface AbnormalRecord {
   coverImage?: string
   userId: number
   reporterName: string
+  borrowerId?: number
+  borrowerName?: string
+  ownerId?: number
+  ownerName?: string
+  responsibleUserId?: number
+  responsibleUserName?: string
   type: number
   typeDesc: string
   description: string

@@ -8,6 +8,8 @@ public interface ReviewService {
 
     PageResult pending(Integer page, Integer pageSize);
 
+    PageResult received(Integer page, Integer pageSize);
+
     void submit(ReviewSubmitDTO submitDTO);
 
     UserCreditVO currentCredit();

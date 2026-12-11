@@ -22,6 +22,7 @@ import com.jeang.glpojo.vo.AbnormalVO;
 import com.jeang.glserver.mapper.AbnormalRecordMapper;
 import com.jeang.glserver.mapper.BorrowRecordMapper;
 import com.jeang.glserver.service.AbnormalService;
+import com.jeang.glserver.service.AdminLogService;
 import com.jeang.glserver.service.NotificationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,9 @@ public class AbnormalServiceImpl implements AbnormalService {
 
     @Autowired
     private NotificationService notificationService;
+
+    @Autowired
+    private AdminLogService adminLogService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -107,10 +111,20 @@ public class AbnormalServiceImpl implements AbnormalService {
         if (abnormal.getHandleStatus() != null && abnormal.getHandleStatus() == HandleStatus.HANDLED.getCode()) {
             throw new BaseException("该异常记录已处理");
         }
+        Long responsibleUserId = handleDTO.getResponsibleUserId();
+        if (responsibleUserId != null) {
+            BorrowRecord borrow = borrowRecordMapper.selectById(abnormal.getBorrowId());
+            if (borrow == null
+                    || (!responsibleUserId.equals(borrow.getBorrowerId())
+                    && !responsibleUserId.equals(borrow.getOwnerId()))) {
+                throw new BaseException("责任方必须为借用双方之一");
+            }
+        }
         int rows = abnormalRecordMapper.update(null, Wrappers.<AbnormalRecord>lambdaUpdate()
                 .eq(AbnormalRecord::getId, handleDTO.getId())
                 .eq(AbnormalRecord::getHandleStatus, HandleStatus.PENDING.getCode())
                 .set(AbnormalRecord::getHandleStatus, HandleStatus.HANDLED.getCode())
+                .set(AbnormalRecord::getResponsibleUserId, responsibleUserId)
                 .set(AbnormalRecord::getHandleRemark, handleDTO.getHandleRemark())
                 .set(AbnormalRecord::getUpdateTime, LocalDateTime.now()));
         if (rows == 0) {
@@ -120,6 +134,8 @@ public class AbnormalServiceImpl implements AbnormalService {
                 "异常已处理",
                 "你登记的异常已处理：" + handleDTO.getHandleRemark(),
                 NotificationRelatedType.ABNORMAL, abnormal.getId());
+        adminLogService.record("处理异常", "ABNORMAL", handleDTO.getId(),
+                AbnormalType.descOf(abnormal.getType()) + "：" + handleDTO.getHandleRemark());
         log.info("管理员 {} 处理异常记录 {}", BaseContext.getCurrentId(), handleDTO.getId());
     }
 

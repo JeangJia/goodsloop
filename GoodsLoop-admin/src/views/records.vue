@@ -7,7 +7,7 @@ import { lendBorrowApi, pageAllBorrowsApi, returnBorrowApi } from '@/api/borrow'
 import { handleAbnormalApi, pageAllAbnormalApi } from '@/api/abnormal'
 import type { AbnormalQuery, AbnormalRecord, BorrowQuery, BorrowRecord } from '@/types/borrow'
 import { abnormalTypeMeta, formatDateTime, handleStatusMeta } from '@/utils/format'
-import { confirmAction } from '@/utils/dialog'
+import { confirmAction, promptAction } from '@/utils/dialog'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -57,6 +57,7 @@ const abnormalQuery = reactive<AbnormalQuery>({
 const handleVisible = ref(false)
 const handleRemark = ref('')
 const handleTarget = ref<AbnormalRecord | null>(null)
+const handleResponsibleUserId = ref<number | null>(null)
 
 async function loadBorrows() {
   borrowLoading.value = true
@@ -126,14 +127,25 @@ async function lend(row: BorrowRecord) {
 }
 
 async function confirmReturn(row: BorrowRecord) {
-  const confirmed = await confirmAction(`确认「${row.itemTitle}」已归还？`, '确认归还', {
-    confirmButtonText: '确认归还',
-    type: 'info',
-  })
+  const confirmed = await confirmAction(
+    row.handoverCode
+      ? `确认「${row.itemTitle}」已归还？请先核对交接码。`
+      : `确认「${row.itemTitle}」已归还？`,
+    '确认归还',
+    { confirmButtonText: '确认归还', type: 'info' },
+  )
   if (!confirmed) {
     return
   }
-  await returnBorrowApi(row.id)
+  let handoverCode: string | undefined
+  if (row.handoverCode) {
+    const input = await promptAction('请输入借用双方提供的 6 位交接码', '核对交接码', '6 位交接码')
+    if (!input) {
+      return
+    }
+    handoverCode = input
+  }
+  await returnBorrowApi(row.id, handoverCode)
   ElMessage.success('已确认归还')
   await loadBorrows()
 }
@@ -141,6 +153,7 @@ async function confirmReturn(row: BorrowRecord) {
 function openHandle(row: AbnormalRecord) {
   handleTarget.value = row
   handleRemark.value = row.handleRemark || ''
+  handleResponsibleUserId.value = row.responsibleUserId ?? null
   handleVisible.value = true
 }
 
@@ -152,7 +165,11 @@ async function submitHandle() {
   if (!handleTarget.value) {
     return
   }
-  await handleAbnormalApi({ id: handleTarget.value.id, handleRemark: handleRemark.value.trim() })
+  await handleAbnormalApi({
+    id: handleTarget.value.id,
+    handleRemark: handleRemark.value.trim(),
+    responsibleUserId: handleResponsibleUserId.value ?? undefined,
+  })
   ElMessage.success('异常已处理')
   handleVisible.value = false
   await loadAbnormals()
@@ -320,6 +337,12 @@ onMounted(() => {
           </template>
         </el-table-column>
         <el-table-column prop="reporterName" label="上报人" width="100" />
+        <el-table-column label="责任方" width="110">
+          <template #default="{ row }">
+            <span v-if="row.responsibleUserName">{{ row.responsibleUserName }}</span>
+            <span v-else class="dim">未判定</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="description" label="异常描述" min-width="240" show-overflow-tooltip />
         <el-table-column label="图片" width="90">
           <template #default="{ row }">
@@ -381,6 +404,8 @@ onMounted(() => {
         <el-descriptions :column="1" border size="small">
           <el-descriptions-item label="借用人">{{ detailRecord.borrowerName }}</el-descriptions-item>
           <el-descriptions-item label="物主">{{ detailRecord.ownerName }}</el-descriptions-item>
+          <el-descriptions-item label="交接码">{{ detailRecord.handoverCode || '--' }}</el-descriptions-item>
+          <el-descriptions-item label="取还地点">{{ detailRecord.handoverLocation || '--' }}</el-descriptions-item>
           <el-descriptions-item label="预约时段">
             {{ formatDateTime(detailRecord.startTime) }} → {{ formatDateTime(detailRecord.endTime) }}
           </el-descriptions-item>
@@ -416,6 +441,23 @@ onMounted(() => {
           class="handle-evidence-image"
         />
       </div>
+      <el-form label-position="top" class="handle-form">
+        <el-form-item label="责任方">
+          <el-select v-model="handleResponsibleUserId" clearable placeholder="不判定责任">
+            <el-option
+              v-if="handleTarget?.borrowerId"
+              :label="`借用人：${handleTarget.borrowerName}`"
+              :value="handleTarget.borrowerId"
+            />
+            <el-option
+              v-if="handleTarget?.ownerId"
+              :label="`物主：${handleTarget.ownerName}`"
+              :value="handleTarget.ownerId"
+            />
+          </el-select>
+          <p class="handle-tip">只有判定责任方的已处理异常会计入该用户信用扣分。</p>
+        </el-form-item>
+      </el-form>
       <el-input
         v-model="handleRemark"
         type="textarea"
@@ -603,5 +645,16 @@ onMounted(() => {
   font-size: 13px;
   color: var(--gl-text-2);
   margin-bottom: 12px;
+}
+
+.handle-form {
+  margin-bottom: 4px;
+}
+
+.handle-tip {
+  margin-top: 4px;
+  color: var(--gl-muted);
+  font-size: 11px;
+  line-height: 1.5;
 }
 </style>

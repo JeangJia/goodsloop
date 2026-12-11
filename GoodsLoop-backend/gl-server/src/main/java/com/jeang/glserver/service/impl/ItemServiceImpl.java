@@ -24,13 +24,16 @@ import com.jeang.glpojo.entity.ShareItem;
 import com.jeang.glpojo.vo.ItemDetailVO;
 import com.jeang.glpojo.vo.ItemVO;
 import com.jeang.glpojo.vo.TimeSlotVO;
+import com.jeang.glpojo.vo.UserCreditVO;
 import com.jeang.glserver.mapper.BorrowRecordMapper;
+import com.jeang.glserver.mapper.BorrowReviewMapper;
 import com.jeang.glserver.mapper.ItemCategoryMapper;
 import com.jeang.glserver.mapper.ItemFavoriteMapper;
 import com.jeang.glserver.mapper.ShareItemMapper;
 import com.jeang.glserver.service.AdminLogService;
 import com.jeang.glserver.service.ItemService;
 import com.jeang.glserver.service.NotificationService;
+import com.jeang.glserver.service.ReviewService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -69,6 +72,12 @@ public class ItemServiceImpl implements ItemService {
 
     @Autowired
     private AdminLogService adminLogService;
+
+    @Autowired
+    private ReviewService reviewService;
+
+    @Autowired
+    private BorrowReviewMapper borrowReviewMapper;
 
     @Override
     public PageResult pageQuery(ItemPageQueryDTO queryDTO) {
@@ -111,6 +120,12 @@ public class ItemServiceImpl implements ItemService {
             throw new ItemNotAvailableException(MessageConstant.ITEM_NOT_AVAILABLE);
         }
         fillDetailDesc(detail);
+        // 预约前可查看物主信用与最近评价，帮助判断交易对象
+        UserCreditVO credit = reviewService.creditOf(detail.getOwnerId());
+        detail.setOwnerCreditScore(credit.getCreditScore());
+        detail.setOwnerReviewCount(credit.getReviewCount());
+        detail.setOwnerAverageRating(credit.getAverageRating());
+        detail.setOwnerRecentReviews(borrowReviewMapper.selectRecentByTarget(detail.getOwnerId(), 3));
         // 非物主、非管理员仅展示脱敏手机号，避免联系方式泄露
         if (!admin && !owner) {
             detail.setOwnerPhone(maskPhone(detail.getOwnerPhone()));

@@ -28,4 +28,45 @@
         FROM borrow_review
         WHERE target_user_id = #{userId}
     </select>
+
+    <select id="selectReceived" resultType="com.jeang.glpojo.vo.ReviewItemVO">
+        SELECT
+            v.id,
+            v.borrow_id,
+            b.item_id,
+            i.title AS item_title,
+            v.reviewer_id,
+            u.real_name AS reviewer_name,
+            u.avatar AS reviewer_avatar,
+            v.rating,
+            v.content,
+            v.create_time
+        FROM borrow_review v
+        INNER JOIN sys_user u ON u.id = v.reviewer_id
+        LEFT JOIN borrow_record b ON b.id = v.borrow_id
+        LEFT JOIN share_item i ON i.id = b.item_id
+        WHERE v.target_user_id = #{userId}
+        ORDER BY v.create_time DESC
+    </select>
+
+    <select id="selectRecentByTarget" resultType="com.jeang.glpojo.vo.ReviewItemVO">
+        SELECT
+            v.id,
+            v.borrow_id,
+            b.item_id,
+            i.title AS item_title,
+            v.reviewer_id,
+            u.real_name AS reviewer_name,
+            u.avatar AS reviewer_avatar,
+            v.rating,
+            v.content,
+            v.create_time
+        FROM borrow_review v
+        INNER JOIN sys_user u ON u.id = v.reviewer_id
+        LEFT JOIN borrow_record b ON b.id = v.borrow_id
+        LEFT JOIN share_item i ON i.id = b.item_id
+        WHERE v.target_user_id = #{userId}
+        ORDER BY v.create_time DESC
+        LIMIT #{limit}
+    </select>
 </mapper>

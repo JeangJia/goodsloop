@@ -34,8 +34,10 @@ public interface BorrowService {
 
     /**
      * 管理员最终确认归还（待确认归还 -> 已归还，同事务更新物品状态）
+     *
+     * @param handoverCode 交接码，记录存在交接码时必须匹配
      */
-    void returnItem(Long id);
+    void returnItem(Long id, String handoverCode);
 
     /**
      * 物主驳回预约（待借出 -> 已驳回）

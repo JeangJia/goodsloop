@@ -6,6 +6,6 @@ export function pageAllAbnormalApi(params: AbnormalQuery) {
   return http.get<PageResult<AbnormalRecord>>('/admin/abnormal/page', params)
 }
 
-export function handleAbnormalApi(data: { id: number; handleRemark: string }) {
+export function handleAbnormalApi(data: { id: number; handleRemark: string; responsibleUserId?: number }) {
   return http.put<void>('/admin/abnormal/handle', data)
 }

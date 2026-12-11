@@ -6,15 +6,18 @@ import com.jeang.glcommon.constant.MessageConstant;
 import com.jeang.glcommon.constant.NotificationRelatedType;
 import com.jeang.glcommon.context.BaseContext;
 import com.jeang.glcommon.enumeration.BorrowStatus;
+import com.jeang.glcommon.enumeration.HandleStatus;
 import com.jeang.glcommon.enumeration.NotificationType;
 import com.jeang.glcommon.exception.AccountNotFoundException;
 import com.jeang.glcommon.exception.BaseException;
 import com.jeang.glcommon.result.PageResult;
 import com.jeang.glcommon.utils.PageUtil;
 import com.jeang.glpojo.dto.ReviewSubmitDTO;
+import com.jeang.glpojo.entity.AbnormalRecord;
 import com.jeang.glpojo.entity.BorrowRecord;
 import com.jeang.glpojo.entity.BorrowReview;
 import com.jeang.glpojo.entity.User;
+import com.jeang.glpojo.vo.ReviewItemVO;
 import com.jeang.glpojo.vo.ReviewPendingVO;
 import com.jeang.glpojo.vo.UserCreditVO;
 import com.jeang.glserver.mapper.AbnormalRecordMapper;
@@ -57,6 +60,14 @@ public class ReviewServiceImpl implements ReviewService {
         Long userId = BaseContext.getCurrentId();
         Page<ReviewPendingVO> p = new Page<>(PageUtil.page(page), PageUtil.pageSize(pageSize));
         var result = reviewMapper.selectPending(p, userId);
+        return new PageResult(result.getTotal(), result.getRecords());
+    }
+
+    @Override
+    public PageResult received(Integer page, Integer pageSize) {
+        Long userId = BaseContext.getCurrentId();
+        Page<ReviewItemVO> p = new Page<>(PageUtil.page(page), PageUtil.pageSize(pageSize));
+        var result = reviewMapper.selectReceived(p, userId);
         return new PageResult(result.getTotal(), result.getRecords());
     }
 
@@ -124,8 +135,10 @@ public class ReviewServiceImpl implements ReviewService {
                         BorrowStatus.BORROWED.getCode(),
                         BorrowStatus.RETURN_REQUESTED.getCode())
                 .lt(BorrowRecord::getEndTime, LocalDateTime.now()));
-        Long abnormalCount = abnormalRecordMapper.selectCount(Wrappers.<com.jeang.glpojo.entity.AbnormalRecord>lambdaQuery()
-                .eq(com.jeang.glpojo.entity.AbnormalRecord::getUserId, userId));
+        // 只统计管理员已处理且责任判定为该用户的异常，避免把举报人误扣分
+        Long abnormalCount = abnormalRecordMapper.selectCount(Wrappers.<AbnormalRecord>lambdaQuery()
+                .eq(AbnormalRecord::getResponsibleUserId, userId)
+                .eq(AbnormalRecord::getHandleStatus, HandleStatus.HANDLED.getCode()));
         Long completedBorrowCount = borrowRecordMapper.selectCount(Wrappers.<BorrowRecord>lambdaQuery()
                 .eq(BorrowRecord::getBorrowerId, userId)
                 .eq(BorrowRecord::getStatus, BorrowStatus.RETURNED.getCode()));

@@ -19,6 +19,9 @@ public class BorrowPageQueryDTO implements Serializable {
     @Schema(hidden = true)
     private Boolean excludeReturned;
 
+    @Schema(description = "我的借用是否包含已归还记录")
+    private Boolean includeReturned;
+
     private Long itemId;
 
     @Schema(description = "物品名称/借用人/物主关键字")

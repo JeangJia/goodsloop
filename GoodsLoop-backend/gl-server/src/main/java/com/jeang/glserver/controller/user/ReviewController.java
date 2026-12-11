@@ -33,6 +33,13 @@ public class ReviewController {
         return Result.success(reviewService.pending(page, pageSize));
     }
 
+    @GetMapping("/received")
+    @Operation(summary = "我收到的评价")
+    public Result<PageResult> received(@RequestParam(defaultValue = "1") Integer page,
+                                       @RequestParam(defaultValue = "10") Integer pageSize) {
+        return Result.success(reviewService.received(page, pageSize));
+    }
+
     @PostMapping
     @Operation(summary = "提交评价")
     public Result<String> submit(@RequestBody @Valid ReviewSubmitDTO submitDTO) {

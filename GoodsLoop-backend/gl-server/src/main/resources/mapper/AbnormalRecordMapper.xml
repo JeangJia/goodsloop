@@ -12,6 +12,12 @@
             i.cover_image,
             a.user_id,
             u.real_name AS reporter_name,
+            b.borrower_id,
+            bo.real_name AS borrower_name,
+            b.owner_id,
+            ow.real_name AS owner_name,
+            a.responsible_user_id,
+            ru.real_name AS responsible_user_name,
             a.type,
             a.description,
             a.images,
@@ -22,6 +28,10 @@
         FROM abnormal_record a
         LEFT JOIN share_item i ON i.id = a.item_id
         LEFT JOIN sys_user u ON u.id = a.user_id
+        LEFT JOIN borrow_record b ON b.id = a.borrow_id
+        LEFT JOIN sys_user bo ON bo.id = b.borrower_id
+        LEFT JOIN sys_user ow ON ow.id = b.owner_id
+        LEFT JOIN sys_user ru ON ru.id = a.responsible_user_id
         <where>
             <if test="query.type != null">
                 AND a.type = #{query.type}

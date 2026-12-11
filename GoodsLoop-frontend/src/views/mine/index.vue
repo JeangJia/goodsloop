@@ -14,10 +14,10 @@ import {
 } from '@/api/borrow'
 import { pageMyAbnormalApi } from '@/api/abnormal'
 import { deleteItemApi, itemDetailApi, offShelfItemApi, pageMyItemsApi } from '@/api/item'
-import { getMyCreditApi, getPendingReviewsApi, submitReviewApi } from '@/api/review'
+import { getMyCreditApi, getReceivedReviewsApi, getPendingReviewsApi, submitReviewApi } from '@/api/review'
 import type { AbnormalRecord, BorrowRecord } from '@/types/borrow'
 import type { ItemDetailVO, ItemVO } from '@/types/item'
-import type { ReviewPending, UserCredit } from '@/types/review'
+import type { ReviewItem, ReviewPending, UserCredit } from '@/types/review'
 import { formatCurrency, formatDateTime } from '@/utils/format'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -25,7 +25,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import ItemFormDialog from '@/components/ItemFormDialog.vue'
 import AbnormalDialog from '@/components/AbnormalDialog.vue'
 
-type TabKey = 'borrow' | 'owner' | 'items' | 'review' | 'abnormal'
+type TabKey = 'borrow' | 'owner' | 'items' | 'review' | 'received' | 'abnormal'
 
 const route = useRoute()
 const router = useRouter()
@@ -50,7 +50,11 @@ const abnormalTotal = ref(0)
 const reviewPage = ref(1)
 const reviewTotal = ref(0)
 const reviews = ref<ReviewPending[]>([])
+const receivedPage = ref(1)
+const receivedTotal = ref(0)
+const receivedReviews = ref<ReviewItem[]>([])
 const credit = ref<UserCredit | null>(null)
+const includeReturned = ref(false)
 
 const ongoingCount = ref(0)
 const pendingCount = ref(0)
@@ -73,11 +77,16 @@ const tabs = computed(() => [
   { key: 'owner' as const, label: '我出借的', count: ownerTotal.value },
   { key: 'items' as const, label: '我发布的', count: itemTotal.value },
   { key: 'review' as const, label: '待评价', count: reviewTotal.value },
+  { key: 'received' as const, label: '收到的评价', count: receivedTotal.value },
   { key: 'abnormal' as const, label: '异常记录', count: abnormalTotal.value },
 ])
 
 async function loadBorrows() {
-  const result = await pageMyBorrowsApi({ page: borrowPage.value, pageSize: PAGE_SIZE })
+  const result = await pageMyBorrowsApi({
+    page: borrowPage.value,
+    pageSize: PAGE_SIZE,
+    includeReturned: includeReturned.value,
+  })
   borrows.value = result.records
   borrowTotal.value = result.total
 }
@@ -104,6 +113,12 @@ async function loadReviews() {
   const result = await getPendingReviewsApi({ page: reviewPage.value, pageSize: PAGE_SIZE })
   reviews.value = result.records
   reviewTotal.value = result.total
+}
+
+async function loadReceived() {
+  const result = await getReceivedReviewsApi({ page: receivedPage.value, pageSize: PAGE_SIZE })
+  receivedReviews.value = result.records
+  receivedTotal.value = result.total
 }
 
 async function loadCredit() {
@@ -148,6 +163,17 @@ function changeReviewPage(page: number) {
   loadReviews()
 }
 
+function changeReceivedPage(page: number) {
+  receivedPage.value = page
+  loadReceived()
+}
+
+function toggleReturned(value: boolean) {
+  includeReturned.value = value
+  borrowPage.value = 1
+  loadBorrows()
+}
+
 async function reloadAll() {
   loading.value = true
   try {
@@ -156,12 +182,14 @@ async function reloadAll() {
     itemPage.value = 1
     abnormalPage.value = 1
     reviewPage.value = 1
+    receivedPage.value = 1
     await Promise.all([
       loadBorrows(),
       loadOwnerBorrows(),
       loadItems(),
       loadAbnormals(),
       loadReviews(),
+      loadReceived(),
       loadBorrowStats(),
       loadCredit(),
     ])
@@ -351,6 +379,14 @@ watch(
 
     <template v-else>
       <section v-if="activeTab === 'borrow'" class="list">
+        <div class="list-toolbar">
+          <span>默认只展示进行中的借用</span>
+          <el-switch
+            :model-value="includeReturned"
+            active-text="显示已归还"
+            @change="(value: boolean | string | number) => toggleReturned(Boolean(value))"
+          />
+        </div>
         <article v-for="record in borrows" :key="record.id" class="record gl-card fade-up">
           <div class="record-cover">
             <img v-if="record.coverImage" :src="record.coverImage" :alt="record.itemTitle" />
@@ -561,6 +597,35 @@ watch(
         </div>
       </section>
 
+      <section v-else-if="activeTab === 'received'" class="list">
+        <article v-for="review in receivedReviews" :key="review.id" class="review-card gl-card fade-up">
+          <div class="review-head">
+            <el-avatar :size="36">{{ review.reviewerName?.slice(0, 1) }}</el-avatar>
+            <div>
+              <strong>{{ review.reviewerName }}</strong>
+              <p>{{ review.itemTitle || '借用评价' }} · {{ formatDateTime(review.createTime) }}</p>
+            </div>
+            <el-rate :model-value="review.rating" disabled />
+          </div>
+          <p class="review-content">{{ review.content || '对方未填写文字评价' }}</p>
+        </article>
+        <EmptyState
+          v-if="!receivedReviews.length"
+          title="还没有收到评价"
+          description="完成一次借用并归还后，对方可以评价你。"
+        />
+        <div v-if="receivedTotal > PAGE_SIZE" class="list-pager">
+          <el-pagination
+            background
+            layout="prev, pager, next"
+            :total="receivedTotal"
+            :page-size="PAGE_SIZE"
+            :current-page="receivedPage"
+            @current-change="changeReceivedPage"
+          />
+        </div>
+      </section>
+
       <section v-else class="list">
         <article v-for="record in abnormals" :key="record.id" class="abnormal gl-card fade-up">
           <div class="abnormal-head">
@@ -711,6 +776,47 @@ watch(
 
 .loading-card {
   padding: 22px;
+}
+
+.list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: var(--gl-muted);
+  font-size: 12px;
+}
+
+.review-card {
+  padding: 16px 18px;
+}
+
+.review-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.review-head div {
+  flex: 1;
+}
+
+.review-head strong {
+  font-size: 13px;
+}
+
+.review-head p {
+  margin-top: 2px;
+  color: var(--gl-muted);
+  font-size: 11px;
+}
+
+.review-content {
+  margin-top: 10px;
+  color: var(--gl-text-2);
+  font-size: 13px;
+  line-height: 1.7;
 }
 
 .review-target {

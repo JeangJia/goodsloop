@@ -29,6 +29,18 @@ public class ItemDetailVO implements Serializable {
 
     private String ownerPhone;
 
+    @Schema(description = "物主信用分")
+    private Integer ownerCreditScore;
+
+    @Schema(description = "物主收到的评价数")
+    private Long ownerReviewCount;
+
+    @Schema(description = "物主平均评分")
+    private BigDecimal ownerAverageRating;
+
+    @Schema(description = "物主最近评价")
+    private List<ReviewItemVO> ownerRecentReviews;
+
     private Long categoryId;
 
     private String categoryName;

@@ -14,6 +14,19 @@ export interface ReviewSubmit {
   content?: string
 }
 
+export interface ReviewItem {
+  id: number
+  borrowId: number
+  itemId?: number
+  itemTitle?: string
+  reviewerId: number
+  reviewerName: string
+  reviewerAvatar?: string
+  rating: number
+  content?: string
+  createTime: string
+}
+
 export interface UserCredit {
   userId: number
   username: string

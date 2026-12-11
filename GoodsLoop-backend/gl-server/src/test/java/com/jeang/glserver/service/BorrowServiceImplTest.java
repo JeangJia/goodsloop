@@ -249,17 +249,35 @@ class BorrowServiceImplTest {
         BaseContext.setCurrentId(1L);
         BaseContext.setCurrentRole(UserRole.ADMIN.getCode());
         BorrowRecord record = BorrowRecord.builder()
-                .id(8L).itemId(1L).ownerId(2L).borrowerId(3L).status(5).build();
+                .id(8L).itemId(1L).ownerId(2L).borrowerId(3L).status(5)
+                .handoverCode("123456").build();
         when(borrowRecordMapper.selectById(8L)).thenReturn(record);
         when(shareItemMapper.selectByIdForUpdate(1L)).thenReturn(ShareItem.builder()
                 .id(1L).ownerId(2L).status(2).build());
         when(borrowRecordMapper.update(any(), any())).thenReturn(1);
         when(shareItemMapper.update(any(), any())).thenReturn(1);
 
-        borrowService.returnItem(8L);
+        borrowService.returnItem(8L, "123456");
 
         verify(borrowRecordMapper).update(any(), any());
         verify(shareItemMapper).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("异常：交接码不匹配时管理员不能确认归还")
+    void returnRejectsWrongHandoverCode() {
+        BaseContext.setCurrentId(1L);
+        BaseContext.setCurrentRole(UserRole.ADMIN.getCode());
+        BorrowRecord record = BorrowRecord.builder()
+                .id(8L).itemId(1L).ownerId(2L).borrowerId(3L).status(5)
+                .handoverCode("654321").build();
+        when(borrowRecordMapper.selectById(8L)).thenReturn(record);
+
+        BaseException ex = assertThrows(BaseException.class,
+                () -> borrowService.returnItem(8L, "123456"));
+
+        assertEquals("交接码不正确，请与借用双方核对", ex.getMessage());
+        verify(shareItemMapper, never()).update(any(), any());
     }
 
     @Test
@@ -271,7 +289,7 @@ class BorrowServiceImplTest {
                 .id(8L).itemId(1L).ownerId(2L).borrowerId(3L).status(1).build();
         when(borrowRecordMapper.selectById(8L)).thenReturn(record);
 
-        assertThrows(BorrowStateException.class, () -> borrowService.returnItem(8L));
+        assertThrows(BorrowStateException.class, () -> borrowService.returnItem(8L, "123456"));
         verify(shareItemMapper, never()).update(any(), any());
     }
 
@@ -281,7 +299,7 @@ class BorrowServiceImplTest {
         BaseContext.setCurrentId(3L);
         BaseContext.setCurrentRole(UserRole.STUDENT.getCode());
 
-        BaseException ex = assertThrows(BaseException.class, () -> borrowService.returnItem(7L));
+        BaseException ex = assertThrows(BaseException.class, () -> borrowService.returnItem(7L, "123456"));
 
         assertEquals(MessageConstant.ONLY_ADMIN_CONFIRM_RETURN, ex.getMessage());
         verify(shareItemMapper, never()).update(any(), any());

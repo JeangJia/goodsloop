@@ -31,6 +31,18 @@ public class AbnormalVO implements Serializable {
 
     private String reporterName;
 
+    private Long borrowerId;
+
+    private String borrowerName;
+
+    private Long ownerId;
+
+    private String ownerName;
+
+    private Long responsibleUserId;
+
+    private String responsibleUserName;
+
     private Integer type;
 
     private String typeDesc;

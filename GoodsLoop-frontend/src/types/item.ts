@@ -1,4 +1,5 @@
 import type { PageQuery } from './api'
+import type { ReviewItem } from './review'
 
 export interface ItemVO {
   id: number
@@ -30,6 +31,10 @@ export interface ItemDetailVO extends ItemVO {
   description?: string
   ownerAvatar?: string
   ownerPhone?: string
+  ownerCreditScore?: number
+  ownerReviewCount?: number
+  ownerAverageRating?: number
+  ownerRecentReviews?: ReviewItem[]
   borrowNote?: string
   auditRemark?: string
   occupiedSlots: TimeSlot[]

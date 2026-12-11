@@ -18,4 +18,7 @@ public class AbnormalHandleDTO implements Serializable {
     @NotBlank(message = "处理说明不能为空")
     @Size(max = 500, message = "处理说明不能超过 500 个字符")
     private String handleRemark;
+
+    @Schema(description = "责任方用户ID，为空表示不判定责任")
+    private Long responsibleUserId;
 }

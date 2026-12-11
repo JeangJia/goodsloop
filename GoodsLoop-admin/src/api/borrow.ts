@@ -14,6 +14,6 @@ export function lendBorrowApi(id: number) {
   return http.put<void>(`/admin/borrow/${id}/lend`)
 }
 
-export function returnBorrowApi(id: number) {
-  return http.put<void>(`/admin/borrow/${id}/return`)
+export function returnBorrowApi(id: number, handoverCode?: string) {
+  return http.put<void>(`/admin/borrow/${id}/return`, undefined, { handoverCode })
 }

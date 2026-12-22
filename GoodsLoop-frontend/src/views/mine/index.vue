@@ -22,10 +22,11 @@ import { formatCurrency, formatDateTime } from '@/utils/format'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import ItemForm from '@/components/ItemForm.vue'
 import ItemFormDialog from '@/components/ItemFormDialog.vue'
 import AbnormalDialog from '@/components/AbnormalDialog.vue'
 
-type TabKey = 'borrow' | 'owner' | 'items' | 'review' | 'received' | 'abnormal'
+type TabKey = 'publish' | 'borrow' | 'owner' | 'items' | 'review' | 'received' | 'abnormal'
 
 const route = useRoute()
 const router = useRouter()
@@ -61,7 +62,6 @@ const pendingCount = ref(0)
 const returnedCount = ref(0)
 const abnormalCount = ref(0)
 
-const createVisible = ref(false)
 const editVisible = ref(false)
 const editTarget = ref<ItemDetailVO | null>(null)
 const abnormalVisible = ref(false)
@@ -73,12 +73,13 @@ const reviewTarget = ref<ReviewPending | null>(null)
 const reviewForm = ref({ borrowId: 0, rating: 5, content: '' })
 
 const tabs = computed(() => [
-  { key: 'borrow' as const, label: '我的借用', count: borrowTotal.value },
-  { key: 'owner' as const, label: '我出借的', count: ownerTotal.value },
-  { key: 'items' as const, label: '我发布的', count: itemTotal.value },
-  { key: 'review' as const, label: '待评价', count: reviewTotal.value },
-  { key: 'received' as const, label: '收到的评价', count: receivedTotal.value },
-  { key: 'abnormal' as const, label: '异常记录', count: abnormalTotal.value },
+  { key: 'publish' as const, label: '发布闲置', count: 0, action: true },
+  { key: 'borrow' as const, label: '我的借用', count: borrowTotal.value, action: false },
+  { key: 'owner' as const, label: '我出借的', count: ownerTotal.value, action: false },
+  { key: 'items' as const, label: '我发布的', count: itemTotal.value, action: false },
+  { key: 'review' as const, label: '待评价', count: reviewTotal.value, action: false },
+  { key: 'received' as const, label: '收到的评价', count: receivedTotal.value, action: false },
+  { key: 'abnormal' as const, label: '异常记录', count: abnormalTotal.value, action: false },
 ])
 
 async function loadBorrows() {
@@ -311,9 +312,14 @@ async function removeItem(item: ItemVO) {
 
 function openCreateFromQuery() {
   if (route.query.create === '1') {
-    createVisible.value = true
+    activeTab.value = 'publish'
     router.replace({ path: '/mine' })
   }
+}
+
+async function onPublished() {
+  await reloadAll()
+  activeTab.value = 'items'
 }
 
 onMounted(async () => {
@@ -335,7 +341,7 @@ watch(
       title="我的共享"
       subtitle="查看借用进度、处理出借请求，管理你发布的闲置物品。"
     >
-      <el-button type="primary" :icon="Plus" @click="createVisible = true">发布闲置</el-button>
+      <el-button type="primary" :icon="Plus" @click="activeTab = 'publish'">发布闲置</el-button>
     </PageHeader>
 
     <section class="stat-row">
@@ -367,17 +373,22 @@ watch(
         :key="tab.key"
         type="button"
         class="tab"
-        :class="{ active: activeTab === tab.key }"
+        :class="{ active: activeTab === tab.key, action: tab.action }"
         @click="activeTab = tab.key"
       >
+        <el-icon v-if="tab.action" :size="14"><Plus /></el-icon>
         {{ tab.label }}
-        <span>{{ tab.count }}</span>
+        <span v-if="!tab.action">{{ tab.count }}</span>
       </button>
     </div>
 
     <el-skeleton v-if="loading" animated :rows="6" class="gl-card loading-card" />
 
     <template v-else>
+      <section v-if="activeTab === 'publish'" class="publish-panel gl-card fade-up">
+        <ItemForm @saved="onPublished" @cancel="activeTab = 'borrow'" />
+      </section>
+
       <section v-if="activeTab === 'borrow'" class="list">
         <div class="list-toolbar">
           <span>默认只展示进行中的借用</span>
@@ -548,7 +559,7 @@ watch(
           title="还没有发布闲置"
           description="把宿舍里闲置的相机、教材、球拍分享出来，让它继续被需要。"
         >
-          <el-button type="primary" @click="createVisible = true">发布第一件闲置</el-button>
+          <el-button type="primary" @click="activeTab = 'publish'">发布第一件闲置</el-button>
         </EmptyState>
         <div v-if="itemTotal > PAGE_SIZE" class="list-pager">
           <el-pagination
@@ -661,7 +672,6 @@ watch(
       </section>
     </template>
 
-    <ItemFormDialog v-model="createVisible" @saved="reloadAll" />
     <ItemFormDialog v-model="editVisible" :item="editTarget" @saved="reloadAll" />
     <AbnormalDialog
       v-model="abnormalVisible"
@@ -774,8 +784,22 @@ watch(
   box-shadow: 0 6px 14px rgba(16, 35, 28, 0.08);
 }
 
+.tab.action {
+  color: var(--gl-primary);
+}
+
+.tab.action.active {
+  background: var(--gl-primary);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(14, 159, 110, 0.28);
+}
+
 .loading-card {
   padding: 22px;
+}
+
+.publish-panel {
+  padding: 24px;
 }
 
 .list-toolbar {

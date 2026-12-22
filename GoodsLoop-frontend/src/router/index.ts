@@ -51,6 +51,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/notifications/index.vue'),
         meta: { title: '消息通知' },
       },
+      {
+        path: 'user/:id',
+        name: 'UserProfile',
+        component: () => import('@/views/user/index.vue'),
+        meta: { title: '用户主页' },
+      },
     ],
   },
   {

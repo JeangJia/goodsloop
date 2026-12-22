@@ -32,6 +32,8 @@ import com.jeang.glpojo.entity.ShareItem;
 import com.jeang.glpojo.entity.User;
 import com.jeang.glpojo.entity.UserNotification;
 import com.jeang.glpojo.vo.LoginVO;
+import com.jeang.glpojo.vo.UserCreditVO;
+import com.jeang.glpojo.vo.UserPublicProfileVO;
 import com.jeang.glpojo.vo.UserVO;
 import com.jeang.glserver.mapper.AbnormalRecordMapper;
 import com.jeang.glserver.mapper.BorrowRecordMapper;
@@ -41,6 +43,7 @@ import com.jeang.glserver.mapper.ShareItemMapper;
 import com.jeang.glserver.mapper.UserMapper;
 import com.jeang.glserver.mapper.UserNotificationMapper;
 import com.jeang.glserver.service.AdminLogService;
+import com.jeang.glserver.service.ReviewService;
 import com.jeang.glserver.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -88,6 +91,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private AdminLogService adminLogService;
+
+    @Autowired
+    private ReviewService reviewService;
 
     @Override
     public LoginVO login(LoginDTO loginDTO) {
@@ -210,6 +216,26 @@ public class UserServiceImpl implements UserService {
             throw new AccountNotFoundException(MessageConstant.ACCOUNT_NOT_FOUND);
         }
         return toVO(user);
+    }
+
+    @Override
+    public UserPublicProfileVO getPublicProfile(Long id) {
+        User user = userMapper.selectById(id);
+        if (user == null) {
+            throw new AccountNotFoundException(MessageConstant.ACCOUNT_NOT_FOUND);
+        }
+        UserCreditVO credit = reviewService.creditOf(id);
+        UserPublicProfileVO vo = new UserPublicProfileVO();
+        vo.setId(user.getId());
+        vo.setNickname(user.getNickname());
+        vo.setRealName(user.getRealName());
+        vo.setAvatar(user.getAvatar());
+        vo.setCreditScore(credit.getCreditScore());
+        vo.setReviewCount(credit.getReviewCount());
+        vo.setAverageRating(credit.getAverageRating());
+        vo.setCompletedBorrowCount(credit.getCompletedBorrowCount());
+        vo.setRecentReviews(borrowReviewMapper.selectRecentByTarget(id, 5));
+        return vo;
     }
 
     @Override

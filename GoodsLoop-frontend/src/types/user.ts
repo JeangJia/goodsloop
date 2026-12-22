@@ -1,4 +1,5 @@
 import type { PageQuery } from './api'
+import type { ReviewItem } from './review'
 
 export type Role = 'STUDENT' | 'ADMIN'
 
@@ -54,4 +55,16 @@ export interface ProfileForm {
   nickname?: string
   email?: string
   avatar?: string
+}
+
+export interface UserPublicProfile {
+  id: number
+  nickname?: string
+  realName: string
+  avatar?: string
+  creditScore: number
+  reviewCount: number
+  averageRating?: number
+  completedBorrowCount: number
+  recentReviews: ReviewItem[]
 }

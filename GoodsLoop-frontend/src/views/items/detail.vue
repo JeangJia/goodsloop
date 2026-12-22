@@ -85,6 +85,12 @@ function openReserve() {
   reserveVisible.value = true
 }
 
+function goOwner() {
+  if (detail.value?.ownerId) {
+    router.push(`/user/${detail.value.ownerId}`)
+  }
+}
+
 async function toggleFavorite() {
   if (!detail.value) {
     return
@@ -255,7 +261,7 @@ watch(() => route.params.id, load)
             class="audit-alert"
           />
 
-          <div class="owner">
+          <div class="owner clickable" @click="goOwner">
             <el-avatar :size="44" class="owner-avatar">{{ detail.ownerName?.slice(0, 1) }}</el-avatar>
             <div class="owner-meta">
               <strong>{{ detail.ownerName }}</strong>
@@ -267,6 +273,7 @@ watch(() => route.params.id, load)
               </span>
             </div>
             <el-tag type="success" effect="light" round>校园认证</el-tag>
+            <el-icon class="owner-arrow"><ArrowRight /></el-icon>
           </div>
 
           <div v-if="detail.ownerRecentReviews?.length" class="owner-reviews">
@@ -583,6 +590,21 @@ watch(() => route.params.id, load)
   padding: 14px 16px;
   border-radius: 16px;
   border: 1px solid var(--gl-border);
+}
+
+.owner.clickable {
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.owner.clickable:hover {
+  border-color: rgba(14, 159, 110, 0.4);
+  background: var(--gl-surface-soft);
+}
+
+.owner-arrow {
+  color: var(--gl-muted);
+  font-size: 16px;
 }
 
 .owner-avatar {

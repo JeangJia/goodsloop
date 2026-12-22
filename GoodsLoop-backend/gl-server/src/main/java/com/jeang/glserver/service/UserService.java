@@ -8,6 +8,7 @@ import com.jeang.glpojo.dto.RegisterDTO;
 import com.jeang.glpojo.dto.UserPageQueryDTO;
 import com.jeang.glpojo.dto.UserProfileDTO;
 import com.jeang.glpojo.vo.LoginVO;
+import com.jeang.glpojo.vo.UserPublicProfileVO;
 import com.jeang.glpojo.vo.UserVO;
 
 /**
@@ -44,6 +45,11 @@ public interface UserService {
      * 根据ID查询用户
      */
     UserVO getById(Long id);
+
+    /**
+     * 查询用户公开主页（供他人查看基本信息、信用与最近评价）
+     */
+    UserPublicProfileVO getPublicProfile(Long id);
 
     /**
      * 启用/禁用用户

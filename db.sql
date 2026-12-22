@@ -12,6 +12,8 @@ USE `goodsloop`;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS `handover_record`;
+DROP TABLE IF EXISTS `handover_staff`;
 DROP TABLE IF EXISTS `admin_operation_log`;
 DROP TABLE IF EXISTS `borrow_review`;
 DROP TABLE IF EXISTS `user_notification`;
@@ -36,7 +38,7 @@ CREATE TABLE `sys_user` (
     `phone`       VARCHAR(20)  DEFAULT NULL COMMENT '手机号',
     `email`       VARCHAR(100) DEFAULT NULL COMMENT '邮箱',
     `avatar`      VARCHAR(255) DEFAULT NULL COMMENT '头像地址',
-    `role`        VARCHAR(20)  NOT NULL DEFAULT 'STUDENT' COMMENT '角色：STUDENT-学生，ADMIN-管理员',
+    `role`        VARCHAR(20)  NOT NULL DEFAULT 'STUDENT' COMMENT '角色：STUDENT-学生，ADMIN-管理员，HANDOVER-交接员',
     `status`        TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1-正常，0-禁用',
     `token_version` INT          NOT NULL DEFAULT 0 COMMENT '令牌版本，重置密码或禁用时递增',
     `create_time`   DATETIME     NOT NULL COMMENT '创建时间',
@@ -119,6 +121,34 @@ CREATE TABLE `borrow_record` (
     CONSTRAINT `fk_record_owner` FOREIGN KEY (`owner_id`) REFERENCES `sys_user` (`id`),
     CONSTRAINT `fk_record_borrower` FOREIGN KEY (`borrower_id`) REFERENCES `sys_user` (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '借用记录表';
+
+-- 校园服务站交接员及交接记录
+CREATE TABLE `handover_staff` (
+    `id`          BIGINT       NOT NULL AUTO_INCREMENT,
+    `name`        VARCHAR(50)  NOT NULL COMMENT '交接员姓名',
+    `station`     VARCHAR(100) NOT NULL COMMENT '校园服务站',
+    `status`      TINYINT      NOT NULL DEFAULT 1 COMMENT '1-启用，0-停用',
+    `create_time` DATETIME     NOT NULL,
+    `update_time` DATETIME     NOT NULL,
+    PRIMARY KEY (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '交接员档案';
+
+CREATE TABLE `handover_record` (
+    `id`             BIGINT       NOT NULL AUTO_INCREMENT,
+    `borrow_id`      BIGINT       NOT NULL,
+    `staff_id`       BIGINT       NOT NULL,
+    `staff_name`     VARCHAR(50)  NOT NULL COMMENT '交接员姓名快照',
+    `station`        VARCHAR(100) NOT NULL COMMENT '服务站快照',
+    `item_title`     VARCHAR(100) NOT NULL COMMENT '物品名称快照',
+    `action`         VARCHAR(10)  NOT NULL COMMENT 'LEND-借出，RETURN-归还',
+    `condition_note` VARCHAR(500) NOT NULL COMMENT '物品检查情况',
+    `create_time`    DATETIME     NOT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_handover_borrow_action` (`borrow_id`, `action`),
+    KEY `idx_handover_staff` (`staff_id`),
+    CONSTRAINT `fk_handover_borrow` FOREIGN KEY (`borrow_id`) REFERENCES `borrow_record` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_handover_staff` FOREIGN KEY (`staff_id`) REFERENCES `handover_staff` (`id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '物品交接记录';
 
 -- -------------------------------------------------------------
 -- 5. 异常记录表（关联借用记录、物品、上报人）
@@ -227,7 +257,8 @@ INSERT INTO `sys_user` (`id`, `username`, `password`, `real_name`, `nickname`, `
 (2, 'lisiyuan', 'e10adc3949ba59abbe56e057f20f883e', '李思远', '思远', '2021001', '110101200101011235', '13800000002', 'lisiyuan@campus.edu', NULL, 'STUDENT', 1, '2026-06-02 10:12:00', '2026-06-02 10:12:00'),
 (3, 'wangyutong', 'e10adc3949ba59abbe56e057f20f883e', '王雨桐', '雨桐', '2021002', '110101200102021236', '13800000003', 'wangyutong@campus.edu', NULL, 'STUDENT', 1, '2026-06-03 11:20:00', '2026-06-03 11:20:00'),
 (4, 'chenhaoran', 'e10adc3949ba59abbe56e057f20f883e', '陈浩然', '浩然', '2021003', '110101200103031237', '13800000004', 'chenhaoran@campus.edu', NULL, 'STUDENT', 1, '2026-06-04 14:05:00', '2026-06-04 14:05:00'),
-(5, 'zhaomin', 'e10adc3949ba59abbe56e057f20f883e', '赵敏', '小敏', '2021004', '110101200104041238', '13800000005', 'zhaomin@campus.edu', NULL, 'STUDENT', 1, '2026-06-05 16:40:00', '2026-06-05 16:40:00');
+(5, 'zhaomin', 'e10adc3949ba59abbe56e057f20f883e', '赵敏', '小敏', '2021004', '110101200104041238', '13800000005', 'zhaomin@campus.edu', NULL, 'STUDENT', 1, '2026-06-05 16:40:00', '2026-06-05 16:40:00'),
+(6, 'handover', 'e10adc3949ba59abbe56e057f20f883e', '交接员', '交接员', NULL, NULL, '13800000006', 'handover@campus.edu', NULL, 'HANDOVER', 1, '2026-06-06 09:00:00', '2026-06-06 09:00:00');
 
 INSERT INTO `item_category` (`id`, `name`, `icon`, `sort`, `status`, `create_time`, `update_time`) VALUES
 (1, '数码设备', 'Camera', 1, 1, '2026-06-01 09:00:00', '2026-06-01 09:00:00'),

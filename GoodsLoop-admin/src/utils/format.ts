@@ -82,5 +82,7 @@ export function handleStatusMeta(status?: number | null): StatusMeta {
 }
 
 export function roleText(role?: string): string {
-  return role === 'ADMIN' ? '管理员' : '学生'
+  if (role === 'ADMIN') return '管理员'
+  if (role === 'HANDOVER') return '交接员'
+  return '学生'
 }

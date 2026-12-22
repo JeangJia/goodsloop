@@ -129,7 +129,7 @@ public class BorrowServiceImpl implements BorrowService {
             throw new BaseException(MessageConstant.RESERVATION_NOT_FOUND);
         }
         Long currentId = BaseContext.getCurrentId();
-        boolean admin = UserRole.isAdmin(BaseContext.getCurrentRole());
+        boolean admin = UserRole.isAdminOrHandover(BaseContext.getCurrentRole());
         if (!admin && !record.getBorrowerId().equals(currentId)) {
             throw new BaseException("只能取消自己提交的预约");
         }
@@ -204,7 +204,7 @@ public class BorrowServiceImpl implements BorrowService {
                 "物主已确认《" + item.getTitle() + "》借出，交接码 " + handoverCode
                         + "，请按约定时间归还。",
                 NotificationRelatedType.BORROW, id);
-        if (UserRole.isAdmin(BaseContext.getCurrentRole())) {
+        if (UserRole.isAdminOrHandover(BaseContext.getCurrentRole())) {
             adminLogService.record("确认借出", "BORROW", id, "《" + item.getTitle() + "》");
         }
         log.info("借用记录 {} 借出成功，物品 {} 状态更新为借出中", id, record.getItemId());
@@ -248,7 +248,7 @@ public class BorrowServiceImpl implements BorrowService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void returnItem(Long id, String handoverCode) {
-        if (!UserRole.isAdmin(BaseContext.getCurrentRole())) {
+        if (!UserRole.isAdminOrHandover(BaseContext.getCurrentRole())) {
             throw new BaseException(MessageConstant.ONLY_ADMIN_CONFIRM_RETURN);
         }
         BorrowRecord record = borrowRecordMapper.selectById(id);
@@ -368,7 +368,7 @@ public class BorrowServiceImpl implements BorrowService {
             throw new BaseException(MessageConstant.RESERVATION_NOT_FOUND);
         }
         Long currentId = BaseContext.getCurrentId();
-        boolean admin = UserRole.isAdmin(BaseContext.getCurrentRole());
+        boolean admin = UserRole.isAdminOrHandover(BaseContext.getCurrentRole());
         if (!admin && !vo.getBorrowerId().equals(currentId) && !vo.getOwnerId().equals(currentId)) {
             throw new BaseException(MessageConstant.FORBIDDEN);
         }
@@ -385,7 +385,7 @@ public class BorrowServiceImpl implements BorrowService {
             throw new BaseException(MessageConstant.RESERVATION_NOT_FOUND);
         }
         Long currentId = BaseContext.getCurrentId();
-        boolean admin = UserRole.isAdmin(BaseContext.getCurrentRole());
+        boolean admin = UserRole.isAdminOrHandover(BaseContext.getCurrentRole());
         if (!admin && !record.getOwnerId().equals(currentId)) {
             throw new BaseException("仅物主可执行该操作");
         }
@@ -414,7 +414,7 @@ public class BorrowServiceImpl implements BorrowService {
         vo.setOverdueDays(overdue ? Math.max(1L, ChronoUnit.DAYS.between(vo.getEndTime(), now)) : 0L);
 
         Long currentId = BaseContext.getCurrentId();
-        boolean admin = UserRole.isAdmin(BaseContext.getCurrentRole());
+        boolean admin = UserRole.isAdminOrHandover(BaseContext.getCurrentRole());
         boolean isBorrower = currentId != null && currentId.equals(vo.getBorrowerId());
         boolean isOwner = currentId != null && currentId.equals(vo.getOwnerId());
         Integer status = vo.getStatus();

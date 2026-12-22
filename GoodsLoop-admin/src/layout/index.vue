@@ -8,6 +8,7 @@ import {
   DataLine,
   Document,
   Grid,
+  Connection,
   Management,
   Menu,
   Monitor,
@@ -40,16 +41,22 @@ onBeforeUnmount(() => {
   mobileQuery?.removeEventListener('change', syncMobile)
 })
 
-const menuItems = [
+const allMenuItems = [
   { path: '/dashboard', label: '工作台', icon: Odometer, hint: '待办消息与快捷入口' },
   { path: '/audit', label: '物品审核', icon: Checked, hint: '审核学生提交的闲置' },
   { path: '/records', label: '借用记录', icon: Tickets, hint: '借用与异常流水' },
+  { path: '/handover', label: '交接工作台', icon: Connection, hint: '交接员与交接记录' },
   { path: '/statistics', label: '统计看板', icon: DataLine, hint: '流转数据洞察' },
   { path: '/items', label: '所有物品', icon: Box, hint: '全平台物品管理' },
   { path: '/categories', label: '分类管理', icon: Grid, hint: '物品分类维护' },
   { path: '/users', label: '用户管理', icon: User, hint: '账号与状态' },
   { path: '/logs', label: '操作日志', icon: Document, hint: '管理员操作追溯' },
 ]
+
+const HANDOVER_PATHS = ['/audit', '/handover', '/statistics']
+const menuItems = computed(() =>
+  userStore.isHandover ? allMenuItems.filter((item) => HANDOVER_PATHS.includes(item.path)) : allMenuItems,
+)
 
 const currentTitle = computed(() => (route.meta.title as string) || '管理控制台')
 const initial = computed(() => userStore.displayName.slice(0, 1).toUpperCase())
@@ -88,7 +95,7 @@ async function handleCommand(command: string) {
         </span>
         <span class="brand-copy">
           <strong>GoodsLoop</strong>
-          <small>ADMIN CONSOLE</small>
+          <small>{{ userStore.isHandover ? 'HANDOVER CONSOLE' : 'ADMIN CONSOLE' }}</small>
         </span>
       </div>
 
@@ -127,13 +134,15 @@ async function handleCommand(command: string) {
           <el-icon :size="20"><Menu /></el-icon>
         </button>
         <div class="crumb">
-          <span>管理控制台</span>
+          <span>{{ userStore.isHandover ? '交接工作台' : '管理控制台' }}</span>
           <i>/</i>
           <strong>{{ currentTitle }}</strong>
         </div>
 
         <div class="top-actions">
-          <el-tag type="success" effect="light" round>管理员在线</el-tag>
+          <el-tag :type="userStore.isHandover ? 'primary' : 'success'" effect="light" round>
+            {{ userStore.isHandover ? '交接员在线' : '管理员在线' }}
+          </el-tag>
           <el-dropdown trigger="click" @command="handleCommand">
             <button class="admin-chip" type="button">
               <el-avatar :size="30" class="avatar">{{ initial }}</el-avatar>

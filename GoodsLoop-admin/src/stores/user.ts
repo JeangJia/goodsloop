@@ -22,7 +22,12 @@ export const useUserStore = defineStore('adminUser', () => {
   const token = ref(getToken())
   const profile = ref<UserVO | null>(loadUser())
 
-  const displayName = computed(() => profile.value?.realName || profile.value?.username || '管理员')
+  const isAdmin = computed(() => profile.value?.role === 'ADMIN')
+  const isHandover = computed(() => profile.value?.role === 'HANDOVER')
+  const homePath = computed(() => (isHandover.value ? '/audit' : '/dashboard'))
+  const displayName = computed(
+    () => profile.value?.realName || profile.value?.username || (isHandover.value ? '交接员' : '管理员'),
+  )
 
   function persist(user: UserVO | null) {
     profile.value = user
@@ -69,5 +74,5 @@ export const useUserStore = defineStore('adminUser', () => {
     persist(null)
   }
 
-  return { token, profile, displayName, login, fetchMe, logout }
+  return { token, profile, displayName, isAdmin, isHandover, homePath, login, fetchMe, logout }
 })

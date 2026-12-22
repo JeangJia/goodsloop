@@ -97,6 +97,7 @@ onMounted(load)
         <el-option label="全部角色" value="" />
         <el-option label="学生" value="STUDENT" />
         <el-option label="管理员" value="ADMIN" />
+        <el-option label="交接员" value="HANDOVER" />
       </el-select>
       <el-select v-model="query.status" placeholder="全部状态" style="width: 140px">
         <el-option label="全部状态" value="" />
@@ -127,7 +128,7 @@ onMounted(load)
       </el-table-column>
       <el-table-column label="角色" width="100">
         <template #default="{ row }">
-          <el-tag :type="row.role === 'ADMIN' ? 'warning' : 'success'" effect="light" round size="small">
+          <el-tag :type="row.role === 'ADMIN' ? 'warning' : row.role === 'HANDOVER' ? 'primary' : 'success'" effect="light" round size="small">
             {{ row.roleDesc || roleText(row.role) }}
           </el-tag>
         </template>

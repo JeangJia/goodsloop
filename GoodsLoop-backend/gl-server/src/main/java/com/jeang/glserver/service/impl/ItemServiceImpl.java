@@ -112,7 +112,7 @@ public class ItemServiceImpl implements ItemService {
             throw new ItemNotFoundException(MessageConstant.ITEM_NOT_FOUND);
         }
         Long currentId = BaseContext.getCurrentId();
-        boolean admin = UserRole.isAdmin(BaseContext.getCurrentRole());
+        boolean admin = UserRole.isAdminOrHandover(BaseContext.getCurrentRole());
         boolean owner = currentId != null && currentId.equals(detail.getOwnerId());
         boolean visible = detail.getStatus() == ItemStatus.AVAILABLE.getCode()
                 || detail.getStatus() == ItemStatus.LENT.getCode();
@@ -312,7 +312,7 @@ public class ItemServiceImpl implements ItemService {
             throw new ItemNotFoundException(MessageConstant.ITEM_NOT_FOUND);
         }
         Long currentId = BaseContext.getCurrentId();
-        boolean admin = UserRole.isAdmin(BaseContext.getCurrentRole());
+        boolean admin = UserRole.isAdminOrHandover(BaseContext.getCurrentRole());
         boolean owner = currentId != null && currentId.equals(item.getOwnerId());
         boolean visible = item.getStatus() == ItemStatus.AVAILABLE.getCode()
                 || item.getStatus() == ItemStatus.LENT.getCode();

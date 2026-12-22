@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { Lock, User } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
+import type { StaffRole } from '@/types/user'
 
 const router = useRouter()
 const route = useRoute()
@@ -12,11 +13,42 @@ const userStore = useUserStore()
 
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
+const role = ref<StaffRole>('ADMIN')
 const form = reactive({ username: '', password: '' })
 
-const rules: FormRules = {
-  username: [{ required: true, message: '请输入管理员账号', trigger: 'blur' }],
+const roleMeta = computed(() =>
+  role.value === 'HANDOVER'
+    ? {
+        eyebrow: 'HANDOVER CLERK',
+        title: '登录交接工作台',
+        desc: '使用交接员账号登录，开放物品审核、交接工作台和统计看板。',
+        account: '交接员账号',
+        placeholder: '请输入交接员账号',
+        submitText: '进入交接工作台',
+      }
+    : {
+        eyebrow: 'ADMINISTRATOR',
+        title: '登录管理控制台',
+        desc: '使用管理员账号登录，学生请前往用户端。',
+        account: '管理员账号',
+        placeholder: '请输入管理员账号',
+        submitText: '进入管理控制台',
+      },
+)
+
+const rules = computed<FormRules>(() => ({
+  username: [{ required: true, message: `请输入${roleMeta.value.account}`, trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+}))
+
+function switchRole(next: StaffRole) {
+  if (role.value === next) {
+    return
+  }
+  role.value = next
+  form.username = ''
+  form.password = ''
+  formRef.value?.clearValidate()
 }
 
 async function submit() {
@@ -26,10 +58,10 @@ async function submit() {
   }
   submitting.value = true
   try {
-    await userStore.login({ ...form })
+    await userStore.login({ ...form, role: role.value })
     ElMessage.success(`欢迎回来，${userStore.displayName}`)
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-    router.push(redirect || '/dashboard')
+    router.push(redirect || userStore.homePath)
   } finally {
     submitting.value = false
   }
@@ -46,7 +78,7 @@ async function submit() {
         </span>
         <div>
           <strong>GoodsLoop</strong>
-          <small>ADMIN CONSOLE</small>
+          <small>{{ role === 'HANDOVER' ? 'HANDOVER CONSOLE' : 'ADMIN CONSOLE' }}</small>
         </div>
       </div>
 
@@ -55,7 +87,7 @@ async function submit() {
         <h1>让每一次<br />闲置流转都有序可循。</h1>
         <p>
           审核物品、处理借还与异常、洞察流转数据。
-          管理端与用户端完全隔离，只对管理员开放。
+          管理端与用户端完全隔离，只对管理员和交接员开放。
         </p>
         <div class="features">
           <span><el-icon><Checked /></el-icon>物品审核</span>
@@ -73,16 +105,47 @@ async function submit() {
     <section class="form-panel">
       <div class="form-card">
         <div class="form-head">
-          <span class="eyebrow">ADMINISTRATOR</span>
-          <h2>登录管理控制台</h2>
-          <p>仅管理员账号可登录，学生请前往用户端。</p>
+          <span class="eyebrow">{{ roleMeta.eyebrow }}</span>
+          <h2>{{ roleMeta.title }}</h2>
+          <p>{{ roleMeta.desc }}</p>
+        </div>
+
+        <div class="role-switch" role="tablist" aria-label="选择登录身份">
+          <button
+            type="button"
+            role="tab"
+            class="role-option"
+            :class="{ active: role === 'ADMIN' }"
+            :aria-selected="role === 'ADMIN'"
+            @click="switchRole('ADMIN')"
+          >
+            <el-icon :size="19"><Management /></el-icon>
+            <span>
+              <strong>管理员</strong>
+              <small>全部管理功能</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="role-option"
+            :class="{ active: role === 'HANDOVER' }"
+            :aria-selected="role === 'HANDOVER'"
+            @click="switchRole('HANDOVER')"
+          >
+            <el-icon :size="19"><Connection /></el-icon>
+            <span>
+              <strong>交接员</strong>
+              <small>审核 · 交接 · 统计</small>
+            </span>
+          </button>
         </div>
 
         <el-form ref="formRef" :model="form" :rules="rules" label-position="top" size="large">
-          <el-form-item label="管理员账号" prop="username">
+          <el-form-item :label="roleMeta.account" prop="username">
             <el-input
               v-model="form.username"
-              placeholder="请输入管理员账号"
+              :placeholder="roleMeta.placeholder"
               :prefix-icon="User"
               clearable
             />
@@ -98,7 +161,7 @@ async function submit() {
             />
           </el-form-item>
           <el-button type="primary" class="submit" :loading="submitting" @click="submit">
-            进入管理控制台
+            {{ roleMeta.submitText }}
           </el-button>
         </el-form>
 
@@ -290,6 +353,59 @@ async function submit() {
   color: var(--gl-text-2);
   font-size: 13px;
   margin-bottom: 22px;
+}
+
+.role-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.role-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 12px;
+  border: 1px solid var(--gl-border);
+  border-radius: 14px;
+  background: #f8fbfa;
+  color: var(--gl-text-2);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.role-option:hover {
+  border-color: #b7e3d0;
+}
+
+.role-option.active {
+  border-color: var(--gl-primary);
+  background: linear-gradient(135deg, rgba(18, 185, 129, 0.14), rgba(18, 185, 129, 0.04));
+  color: var(--gl-text);
+  box-shadow: 0 0 0 3px rgba(18, 185, 129, 0.09);
+}
+
+.role-option .el-icon {
+  color: var(--gl-primary-dark);
+  flex-shrink: 0;
+}
+
+.role-option span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.role-option strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.role-option small {
+  font-size: 10px;
+  color: var(--gl-muted);
 }
 
 .submit {

@@ -6,7 +6,8 @@ package com.jeang.glcommon.enumeration;
 public enum UserRole {
 
     STUDENT("STUDENT", "学生"),
-    ADMIN("ADMIN", "管理员");
+    ADMIN("ADMIN", "管理员"),
+    HANDOVER("HANDOVER", "交接员");
 
     private final String code;
 
@@ -36,5 +37,13 @@ public enum UserRole {
 
     public static boolean isAdmin(String code) {
         return ADMIN.code.equalsIgnoreCase(code);
+    }
+
+    public static boolean isHandover(String code) {
+        return HANDOVER.code.equalsIgnoreCase(code);
+    }
+
+    public static boolean isAdminOrHandover(String code) {
+        return isAdmin(code) || isHandover(code);
     }
 }

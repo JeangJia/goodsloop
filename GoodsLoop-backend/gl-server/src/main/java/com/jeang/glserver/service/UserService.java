@@ -22,7 +22,7 @@ public interface UserService {
     LoginVO login(LoginDTO loginDTO);
 
     /**
-     * 管理端登录，仅允许 ADMIN 角色
+     * 管理端登录，仅允许 ADMIN / HANDOVER 角色，并校验所选登录身份
      */
     LoginVO adminLogin(LoginDTO loginDTO);
 

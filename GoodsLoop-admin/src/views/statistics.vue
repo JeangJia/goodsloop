@@ -9,6 +9,7 @@ import { pageAllAbnormalApi } from '@/api/abnormal'
 import type { StatOverview, TopItem, TrendItem } from '@/types/stat'
 import type { AbnormalRecord } from '@/types/borrow'
 import { abnormalTypeMeta, formatDateTime, handleStatusMeta } from '@/utils/format'
+import { useUserStore } from '@/stores/user'
 import PageHeader from '@/components/PageHeader.vue'
 import StatCard from '@/components/StatCard.vue'
 
@@ -23,6 +24,7 @@ echarts.use([
   CanvasRenderer,
 ])
 
+const userStore = useUserStore()
 const overview = ref<StatOverview | null>(null)
 const trend = ref<TrendItem[]>([])
 const topItems = ref<TopItem[]>([])
@@ -294,9 +296,9 @@ onBeforeUnmount(() => {
         <div class="chart-head">
           <div>
             <h3>最近异常记录</h3>
-            <p>最新 5 条登记，前往借用记录页处理</p>
+            <p>{{ userStore.isAdmin ? '最新 5 条登记，前往借用记录页处理' : '最新 5 条登记' }}</p>
           </div>
-          <router-link to="/records" class="more-link">全部记录 →</router-link>
+          <router-link v-if="userStore.isAdmin" to="/records" class="more-link">全部记录 →</router-link>
         </div>
         <el-table :data="recentAbnormal" size="small" class="recent-table">
           <el-table-column prop="itemTitle" label="物品" min-width="120" show-overflow-tooltip />

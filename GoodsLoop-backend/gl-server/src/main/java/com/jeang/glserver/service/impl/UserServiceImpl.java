@@ -98,8 +98,8 @@ public class UserServiceImpl implements UserService {
     @Override
     public LoginVO login(LoginDTO loginDTO) {
         User user = authenticate(loginDTO);
-        if (UserRole.isAdmin(user.getRole())) {
-            throw new BaseException("管理员请使用管理端登录");
+        if (UserRole.isAdminOrHandover(user.getRole())) {
+            throw new BaseException("管理员和交接员请使用管理端登录");
         }
         log.info("学生 {} 登录用户端", user.getUsername());
         return buildLoginVO(user);
@@ -108,10 +108,24 @@ public class UserServiceImpl implements UserService {
     @Override
     public LoginVO adminLogin(LoginDTO loginDTO) {
         User user = authenticate(loginDTO);
-        if (!UserRole.isAdmin(user.getRole())) {
-            throw new BaseException("该账号不是管理员，无法登录管理端");
+        String requestedRole = loginDTO.getRole();
+        if (!StringUtils.hasText(requestedRole)) {
+            requestedRole = UserRole.isHandover(user.getRole())
+                    ? UserRole.HANDOVER.getCode() : UserRole.ADMIN.getCode();
         }
-        log.info("管理员 {} 登录管理端", user.getUsername());
+        if (UserRole.isAdmin(requestedRole)) {
+            if (!UserRole.isAdmin(user.getRole())) {
+                throw new BaseException("该账号不是管理员，无法以管理员身份登录");
+            }
+            log.info("管理员 {} 登录管理端", user.getUsername());
+        } else if (UserRole.isHandover(requestedRole)) {
+            if (!UserRole.isHandover(user.getRole())) {
+                throw new BaseException("该账号不是交接员，无法以交接员身份登录");
+            }
+            log.info("交接员 {} 登录管理端", user.getUsername());
+        } else {
+            throw new BaseException("登录身份不正确");
+        }
         return buildLoginVO(user);
     }
 
@@ -336,8 +350,8 @@ public class UserServiceImpl implements UserService {
         if (!DigestUtil.md5(accountDTO.getPassword()).equals(user.getPassword())) {
             throw new PasswordErrorException(MessageConstant.PASSWORD_ERROR);
         }
-        if (UserRole.isAdmin(user.getRole())) {
-            throw new BaseException("管理员账号不能注销");
+        if (UserRole.isAdminOrHandover(user.getRole())) {
+            throw new BaseException("管理员和交接员账号不能注销");
         }
 
         log.info("用户 {} 注销账号，开始清理关联数据", user.getUsername());

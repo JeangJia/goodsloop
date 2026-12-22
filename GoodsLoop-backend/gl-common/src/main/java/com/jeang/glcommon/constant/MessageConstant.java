@@ -33,7 +33,7 @@ public class MessageConstant {
     public static final String CANNOT_RESERVE_SELF = "不能预约自己发布的物品";
 
     public static final String BORROW_STATE_INVALID = "借用状态已变更，请刷新后重试";
-    public static final String ONLY_ADMIN_CONFIRM_RETURN = "仅管理员可确认归还";
+    public static final String ONLY_ADMIN_CONFIRM_RETURN = "仅管理员或交接员可确认归还";
     public static final String ABNORMAL_NOT_FOUND = "异常记录不存在";
     public static final String NOTIFICATION_NOT_FOUND = "通知不存在";
     public static final String ABNORMAL_BORROW_REQUIRED = "仅借用中或已归还的记录可登记异常";

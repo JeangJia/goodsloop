@@ -1,10 +1,13 @@
 import type { PageQuery } from './api'
 
-export type Role = 'STUDENT' | 'ADMIN'
+export type Role = 'STUDENT' | 'ADMIN' | 'HANDOVER'
+/** 管理端登录身份 */
+export type StaffRole = 'ADMIN' | 'HANDOVER'
 
 export interface LoginForm {
   username: string
   password: string
+  role?: StaffRole
 }
 
 export interface RegisterForm {

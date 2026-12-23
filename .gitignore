@@ -23,3 +23,7 @@ GoodsLoop-backend/gl-server/src/main/resources/application-dev.yml
 
 # ---------- Office 临时文件与课程文档 ----------
 ~$*
+
+# Submission package & local scripts (not part of source repo)
+24403030163*
+integration-test.ps1

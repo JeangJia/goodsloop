@@ -117,6 +117,7 @@ async function submit() {
             class="role-option"
             :class="{ active: role === 'ADMIN' }"
             :aria-selected="role === 'ADMIN'"
+            @mousedown.prevent
             @click="switchRole('ADMIN')"
           >
             <el-icon :size="19"><Management /></el-icon>
@@ -131,6 +132,7 @@ async function submit() {
             class="role-option"
             :class="{ active: role === 'HANDOVER' }"
             :aria-selected="role === 'HANDOVER'"
+            @mousedown.prevent
             @click="switchRole('HANDOVER')"
           >
             <el-icon :size="19"><Connection /></el-icon>
@@ -141,7 +143,14 @@ async function submit() {
           </button>
         </div>
 
-        <el-form ref="formRef" :model="form" :rules="rules" label-position="top" size="large">
+        <el-form
+          ref="formRef"
+          :model="form"
+          :rules="rules"
+          :validate-on-rule-change="false"
+          label-position="top"
+          size="large"
+        >
           <el-form-item :label="roleMeta.account" prop="username">
             <el-input
               v-model="form.username"

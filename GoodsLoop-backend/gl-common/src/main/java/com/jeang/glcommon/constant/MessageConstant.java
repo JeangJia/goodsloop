@@ -36,6 +36,7 @@ public class MessageConstant {
     public static final String ONLY_ADMIN_CONFIRM_RETURN = "仅管理员或交接员可确认归还";
     public static final String ABNORMAL_NOT_FOUND = "异常记录不存在";
     public static final String NOTIFICATION_NOT_FOUND = "通知不存在";
+    public static final String COMMENT_NOT_FOUND = "回复的评论不存在或不属于该物品";
     public static final String ABNORMAL_BORROW_REQUIRED = "仅借用中或已归还的记录可登记异常";
     public static final String ABNORMAL_NO_PERMISSION = "仅借用双方可登记该异常";
 

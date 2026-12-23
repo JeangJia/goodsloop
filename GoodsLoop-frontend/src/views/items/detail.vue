@@ -6,11 +6,14 @@ import { ArrowLeft, Edit, RefreshRight, ShoppingCart, Star, StarFilled } from '@
 import { confirmAction } from '@/utils/dialog'
 import { addFavoriteApi, removeFavoriteApi } from '@/api/favorite'
 import { deleteItemApi, itemDetailApi, offShelfItemApi } from '@/api/item'
+import { addItemCommentApi, pageItemCommentsApi } from '@/api/comment'
 import { reserveApi } from '@/api/borrow'
 import { useUserStore } from '@/stores/user'
 import type { ItemDetailVO } from '@/types/item'
+import type { ItemComment } from '@/types/comment'
 import { conditionText, formatCurrency, formatDateTime, itemStatusMeta } from '@/utils/format'
 import ItemFormDialog from '@/components/ItemFormDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import StatusTag from '@/components/StatusTag.vue'
 
 const route = useRoute()
@@ -29,7 +32,25 @@ const startTime = ref('')
 const endTime = ref('')
 const remark = ref('')
 
+const COMMENT_PAGE_SIZE = 5
+const COMMENTS_MAX_LENGTH = 500
+const comments = ref<ItemComment[]>([])
+const commentTotal = ref(0)
+const commentPage = ref(1)
+const commentText = ref('')
+const commentLoading = ref(false)
+const commentSubmitting = ref(false)
+const replyTarget = ref<{ commentId: number; userName: string } | null>(null)
+
 const isOwner = computed(() => detail.value?.ownerId === userStore.profile?.id)
+const commentPlaceholder = computed(() =>
+  replyTarget.value
+    ? `回复 @${replyTarget.value.userName}：`
+    : '关于这件物品，你想问点什么或说点什么？',
+)
+const replyTotal = computed(() =>
+  comments.value.reduce((sum, comment) => sum + (comment.replies?.length || 0), 0),
+)
 const statusMeta = computed(() => itemStatusMeta(detail.value?.status))
 const canReserve = computed(
   () => (detail.value?.status === 1 || detail.value?.status === 2) && !isOwner.value,
@@ -72,10 +93,64 @@ async function load() {
   imageError.value = false
   try {
     detail.value = await itemDetailApi(itemId.value)
+    await loadComments(1)
   } catch {
     detail.value = null
+    comments.value = []
+    commentTotal.value = 0
   } finally {
     loading.value = false
+  }
+}
+
+async function loadComments(page = commentPage.value) {
+  commentLoading.value = true
+  try {
+    const data = await pageItemCommentsApi(itemId.value, { page, pageSize: COMMENT_PAGE_SIZE })
+    comments.value = data.records
+    commentTotal.value = data.total
+    commentPage.value = page
+  } catch {
+    comments.value = []
+    commentTotal.value = 0
+  } finally {
+    commentLoading.value = false
+  }
+}
+
+function changeCommentPage(page: number) {
+  loadComments(page)
+}
+
+function startReply(comment: ItemComment) {
+  replyTarget.value = { commentId: comment.id, userName: comment.userName }
+  commentText.value = ''
+}
+
+function cancelReply() {
+  replyTarget.value = null
+}
+
+async function submitComment() {
+  const content = commentText.value.trim()
+  if (!content) {
+    ElMessage.warning(replyTarget.value ? '请输入回复内容' : '请输入评论内容')
+    return
+  }
+  if (content.length > COMMENTS_MAX_LENGTH) {
+    ElMessage.warning(`评论内容不能超过 ${COMMENTS_MAX_LENGTH} 个字符`)
+    return
+  }
+  const parentId = replyTarget.value?.commentId
+  commentSubmitting.value = true
+  try {
+    await addItemCommentApi(itemId.value, content, parentId)
+    ElMessage.success(parentId ? '回复已发布' : '评论已发布')
+    commentText.value = ''
+    replyTarget.value = null
+    await loadComments(parentId ? commentPage.value : 1)
+  } finally {
+    commentSubmitting.value = false
   }
 }
 
@@ -187,25 +262,146 @@ watch(() => route.params.id, load)
 
     <template v-else-if="detail">
       <div class="detail-grid">
-        <section class="gallery gl-card">
-          <div class="cover">
-            <img
-              v-if="showImage"
-              :src="detail.coverImage"
-              :alt="detail.title"
-              @error="imageError = true"
-            />
-            <div v-else class="cover-empty">
-              <el-icon :size="42"><Picture /></el-icon>
-              <span>{{ detail.categoryName }}</span>
+        <div class="left-col">
+          <section class="gallery gl-card">
+            <div class="cover">
+              <img
+                v-if="showImage"
+                :src="detail.coverImage"
+                :alt="detail.title"
+                @error="imageError = true"
+              />
+              <div v-else class="cover-empty">
+                <el-icon :size="42"><Picture /></el-icon>
+                <span>{{ detail.categoryName }}</span>
+              </div>
+              <span class="status-float" :class="`s-${detail.status}`">{{ statusMeta.text }}</span>
             </div>
-            <span class="status-float" :class="`s-${detail.status}`">{{ statusMeta.text }}</span>
-          </div>
-          <div class="gallery-meta">
-            <span><el-icon><Tickets /></el-icon>累计借出 {{ detail.borrowCount }} 次</span>
-            <span><el-icon><Clock /></el-icon>发布于 {{ formatDateTime(detail.createTime) }}</span>
-          </div>
-        </section>
+            <div class="gallery-meta">
+              <span><el-icon><Tickets /></el-icon>累计借出 {{ detail.borrowCount }} 次</span>
+              <span><el-icon><Clock /></el-icon>发布于 {{ formatDateTime(detail.createTime) }}</span>
+            </div>
+          </section>
+
+          <section class="comments gl-card">
+            <div class="comments-head">
+              <strong><el-icon><ChatDotRound /></el-icon>物品评论</strong>
+              <span class="dim">
+                {{
+                  replyTotal
+                    ? `共 ${commentTotal} 条评论 · ${replyTotal} 条回复`
+                    : `共 ${commentTotal} 条评论 · 聊聊这件物品`
+                }}
+              </span>
+            </div>
+
+            <div class="comment-editor">
+              <el-avatar :size="34" class="comment-avatar">{{ userStore.displayName.slice(0, 1) }}</el-avatar>
+              <div class="comment-editor-main">
+                <div v-if="replyTarget" class="reply-banner">
+                  <span>正在回复 <strong>@{{ replyTarget.userName }}</strong></span>
+                  <button type="button" class="reply-cancel" @click="cancelReply">取消回复</button>
+                </div>
+                <el-input
+                  v-model="commentText"
+                  type="textarea"
+                  :rows="3"
+                  :maxlength="COMMENTS_MAX_LENGTH"
+                  show-word-limit
+                  resize="none"
+                  :placeholder="commentPlaceholder"
+                  @keydown.ctrl.enter="submitComment"
+                />
+                <div class="comment-editor-foot">
+                  <span class="dim">
+                    {{
+                      replyTarget
+                        ? `回复将展示在 @${replyTarget.userName} 的评论下方`
+                        : `以 ${userStore.displayName} 的身份发布，所有同学可见`
+                    }}
+                  </span>
+                  <el-button
+                    type="primary"
+                    :loading="commentSubmitting"
+                    :disabled="!commentText.trim()"
+                    @click="submitComment"
+                  >
+                    {{ replyTarget ? '发布回复' : '发布评论' }}
+                  </el-button>
+                </div>
+              </div>
+            </div>
+
+            <div v-loading="commentLoading" class="comment-list">
+              <article v-for="comment in comments" :key="comment.id" class="comment-item">
+                <div class="comment-main">
+                  <el-avatar :size="34" class="comment-avatar">{{ comment.userName?.slice(0, 1) }}</el-avatar>
+                  <div class="comment-body">
+                    <div class="comment-meta">
+                      <strong>
+                        {{ comment.userName }}
+                        <em v-if="comment.userId === detail.ownerId" class="owner-badge">物主</em>
+                      </strong>
+                      <span class="dim">{{ formatDateTime(comment.createTime) }}</span>
+                    </div>
+                    <p class="comment-text">{{ comment.content }}</p>
+                    <div class="comment-actions">
+                      <button type="button" class="comment-reply-btn" @click="startReply(comment)">
+                        <el-icon><ChatLineRound /></el-icon>
+                        回复{{ comment.replies?.length ? ` ${comment.replies.length}` : '' }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div v-if="comment.replies?.length" class="reply-list">
+                  <article v-for="reply in comment.replies" :key="reply.id" class="reply-item">
+                    <el-avatar :size="28" class="comment-avatar">{{ reply.userName?.slice(0, 1) }}</el-avatar>
+                    <div class="comment-body">
+                      <div class="comment-meta">
+                        <strong>
+                          {{ reply.userName }}
+                          <em v-if="reply.userId === detail.ownerId" class="owner-badge">物主</em>
+                          <span
+                            v-if="reply.replyToUserName && reply.replyToUserName !== comment.userName"
+                            class="reply-to"
+                          >
+                            回复 @{{ reply.replyToUserName }}
+                          </span>
+                        </strong>
+                        <span class="dim">{{ formatDateTime(reply.createTime) }}</span>
+                      </div>
+                      <p class="comment-text">{{ reply.content }}</p>
+                      <div class="comment-actions">
+                        <button type="button" class="comment-reply-btn" @click="startReply(reply)">
+                          <el-icon><ChatLineRound /></el-icon>
+                          回复
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              </article>
+
+              <EmptyState
+                v-if="!commentLoading && !comments.length"
+                title="还没有评论"
+                description="来发布第一条评论，帮其他同学了解这件物品吧。"
+              />
+
+              <div v-if="commentTotal > COMMENT_PAGE_SIZE" class="comment-pager">
+                <el-pagination
+                  background
+                  layout="prev, pager, next"
+                  :total="commentTotal"
+                  :page-size="COMMENT_PAGE_SIZE"
+                  :current-page="commentPage"
+                  @current-change="changeCommentPage"
+                />
+              </div>
+            </div>
+          </section>
+        </div>
 
         <section class="info gl-card">
           <div class="info-top">
@@ -505,6 +701,219 @@ watch(() => route.params.id, load)
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+.left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.comments {
+  padding: 22px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.comments-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.comments-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.comments-head strong .el-icon {
+  color: var(--gl-primary-dark);
+}
+
+.comments-head .dim {
+  font-size: 11px;
+}
+
+.comment-editor {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--gl-surface-soft);
+  border: 1px solid var(--gl-border);
+}
+
+.comment-editor-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.comment-editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.comment-editor-foot .dim {
+  font-size: 11px;
+}
+
+.comment-avatar {
+  flex-shrink: 0;
+  background: var(--gl-gradient);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.comment-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 80px;
+}
+
+.comment-item {
+  padding: 14px 0;
+}
+
+.comment-item + .comment-item {
+  border-top: 1px dashed var(--gl-border);
+}
+
+.comment-main {
+  display: flex;
+  gap: 12px;
+}
+
+.comment-actions {
+  margin-top: 6px;
+}
+
+.comment-reply-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: var(--gl-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.comment-reply-btn:hover {
+  color: var(--gl-primary-dark);
+}
+
+.reply-list {
+  margin: 10px 0 0 46px;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--gl-border);
+  display: flex;
+  flex-direction: column;
+}
+
+.reply-item {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.reply-item + .reply-item {
+  border-top: 1px dashed var(--gl-border);
+}
+
+.reply-to {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--gl-muted);
+}
+
+.reply-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(18, 185, 129, 0.08);
+  color: var(--gl-text-2);
+  font-size: 12px;
+}
+
+.reply-banner strong {
+  color: var(--gl-primary-dark);
+}
+
+.reply-cancel {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--gl-primary-dark);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.comment-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.comment-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.comment-meta strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.comment-meta .dim {
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.owner-badge {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--gl-primary-dark);
+  background: rgba(18, 185, 129, 0.12);
+  border: 1px solid rgba(18, 185, 129, 0.25);
+}
+
+.comment-text {
+  margin-top: 6px;
+  color: var(--gl-text-2);
+  font-size: 13px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.comment-pager {
+  display: flex;
+  justify-content: center;
+  padding-top: 12px;
 }
 
 .info {

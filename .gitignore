@@ -25,5 +25,4 @@ GoodsLoop-backend/gl-server/src/main/resources/application-dev.yml
 ~$*
 
 # Submission package & local scripts (not part of source repo)
-24403030163*
 integration-test.ps1

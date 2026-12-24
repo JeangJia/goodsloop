@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jeang.glserver.mapper.AbnormalRecordMapper">
+
+    <select id="selectAbnormalPage" resultType="com.jeang.glpojo.vo.AbnormalVO">
+        SELECT
+            a.id,
+            a.borrow_id,
+            a.item_id,
+            i.title AS item_title,
+            i.cover_image,
+            a.user_id,
+            u.real_name AS reporter_name,
+            b.borrower_id,
+            bo.real_name AS borrower_name,
+            b.owner_id,
+            ow.real_name AS owner_name,
+            a.responsible_user_id,
+            ru.real_name AS responsible_user_name,
+            a.type,
+            a.description,
+            a.images,
+            a.handle_status,
+            a.handle_remark,
+            a.create_time,
+            a.update_time
+        FROM abnormal_record a
+        LEFT JOIN share_item i ON i.id = a.item_id
+        LEFT JOIN sys_user u ON u.id = a.user_id
+        LEFT JOIN borrow_record b ON b.id = a.borrow_id
+        LEFT JOIN sys_user bo ON bo.id = b.borrower_id
+        LEFT JOIN sys_user ow ON ow.id = b.owner_id
+        LEFT JOIN sys_user ru ON ru.id = a.responsible_user_id
+        <where>
+            <if test="query.type != null">
+                AND a.type = #{query.type}
+            </if>
+            <if test="query.handleStatus != null">
+                AND a.handle_status = #{query.handleStatus}
+            </if>
+            <if test="query.userId != null">
+                AND a.user_id = #{query.userId}
+            </if>
+            <if test="query.keyword != null and query.keyword != ''">
+                AND (i.title LIKE CONCAT('%', #{query.keyword}, '%')
+                OR u.real_name LIKE CONCAT('%', #{query.keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY a.create_time DESC
+    </select>
+
+</mapper>

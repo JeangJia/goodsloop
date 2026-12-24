@@ -1,0 +1,31 @@
+:root {
+  --gl-primary: #0e9f6e;
+  --gl-primary-light: #12b981;
+  --gl-primary-dark: #0b7a55;
+  --gl-accent: #f59e0b;
+  --gl-bg: #f7f9f8;
+  --gl-surface: #ffffff;
+  --gl-surface-soft: #eaf6f1;
+  --gl-text: #10231c;
+  --gl-text-2: #5a6b63;
+  --gl-muted: #98a5a0;
+  --gl-border: rgba(16, 35, 28, 0.08);
+  --gl-radius-lg: 26px;
+  --gl-radius: 18px;
+  --gl-radius-sm: 12px;
+  --gl-shadow-sm: 0 6px 18px rgba(16, 35, 28, 0.06);
+  --gl-shadow-md: 0 22px 50px rgba(16, 35, 28, 0.12);
+  --gl-gradient: linear-gradient(135deg, #0e9f6e 0%, #12b981 55%, #3ad6a2 100%);
+  --gl-gradient-soft: linear-gradient(135deg, #eaf6f1 0%, #f7fbf9 60%, #fff7e8 100%);
+
+  --el-color-primary: #0e9f6e;
+  --el-color-primary-light-3: #3fb98f;
+  --el-color-primary-light-5: #74cdad;
+  --el-color-primary-light-7: #a9e0cc;
+  --el-color-primary-light-8: #c4eadc;
+  --el-color-primary-light-9: #e6f6f0;
+  --el-color-primary-dark-2: #0b7a55;
+  --el-border-radius-base: 10px;
+  --el-font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial,
+    sans-serif;
+}

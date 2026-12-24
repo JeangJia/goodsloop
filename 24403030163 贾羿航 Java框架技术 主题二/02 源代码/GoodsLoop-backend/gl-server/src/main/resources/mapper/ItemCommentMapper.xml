@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jeang.glserver.mapper.ItemCommentMapper">
+
+    <sql id="commentColumns">
+        c.id,
+        c.item_id,
+        c.parent_id,
+        c.user_id,
+        u.real_name AS user_name,
+        u.avatar AS user_avatar,
+        c.reply_to_user_id,
+        ru.real_name AS reply_to_user_name,
+        c.content,
+        c.create_time
+    </sql>
+
+    <select id="selectTopLevelPage" resultType="com.jeang.glpojo.vo.ItemCommentVO">
+        SELECT
+            <include refid="commentColumns"/>
+        FROM item_comment c
+        INNER JOIN sys_user u ON u.id = c.user_id
+        LEFT JOIN sys_user ru ON ru.id = c.reply_to_user_id
+        WHERE c.item_id = #{itemId}
+          AND c.parent_id = 0
+        ORDER BY c.create_time DESC, c.id DESC
+    </select>
+
+    <select id="selectRepliesByRootIds" resultType="com.jeang.glpojo.vo.ItemCommentVO">
+        SELECT
+            <include refid="commentColumns"/>
+        FROM item_comment c
+        INNER JOIN sys_user u ON u.id = c.user_id
+        LEFT JOIN sys_user ru ON ru.id = c.reply_to_user_id
+        WHERE c.parent_id IN
+        <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">
+            #{rootId}
+        </foreach>
+        ORDER BY c.create_time ASC, c.id ASC
+    </select>
+
+    <select id="selectCommentById" resultType="com.jeang.glpojo.vo.ItemCommentVO">
+        SELECT
+            <include refid="commentColumns"/>
+        FROM item_comment c
+        INNER JOIN sys_user u ON u.id = c.user_id
+        LEFT JOIN sys_user ru ON ru.id = c.reply_to_user_id
+        WHERE c.id = #{id}
+    </select>
+
+</mapper>

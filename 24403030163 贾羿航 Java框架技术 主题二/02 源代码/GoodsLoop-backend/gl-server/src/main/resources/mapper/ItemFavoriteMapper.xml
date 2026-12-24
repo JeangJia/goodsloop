@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jeang.glserver.mapper.ItemFavoriteMapper">
+
+    <select id="selectFavoritePage" resultType="com.jeang.glpojo.vo.ItemVO">
+        SELECT
+            i.id,
+            i.owner_id,
+            u.real_name AS owner_name,
+            i.category_id,
+            c.name AS category_name,
+            i.title,
+            i.cover_image,
+            i.condition_level,
+            i.deposit,
+            i.item_value,
+            i.status,
+            i.borrow_count,
+            i.create_time
+        FROM item_favorite f
+        INNER JOIN share_item i ON i.id = f.item_id AND i.deleted = 0
+        LEFT JOIN sys_user u ON u.id = i.owner_id
+        LEFT JOIN item_category c ON c.id = i.category_id
+        WHERE f.user_id = #{userId}
+          AND i.status IN (1, 2)
+        ORDER BY f.create_time DESC
+    </select>
+
+</mapper>

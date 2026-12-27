@@ -362,6 +362,13 @@ public class BorrowServiceImpl implements BorrowService {
     }
 
     @Override
+    public List<BorrowRecordVO> listAll(BorrowPageQueryDTO queryDTO) {
+        List<BorrowRecordVO> records = borrowRecordMapper.selectRecordList(queryDTO);
+        records.forEach(this::fillVO);
+        return records;
+    }
+
+    @Override
     public BorrowRecordVO detail(Long id) {
         BorrowRecordVO vo = borrowRecordMapper.selectRecordDetail(id);
         if (vo == null) {

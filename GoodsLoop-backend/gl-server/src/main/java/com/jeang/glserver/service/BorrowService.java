@@ -5,6 +5,8 @@ import com.jeang.glpojo.dto.BorrowPageQueryDTO;
 import com.jeang.glpojo.dto.ReservationDTO;
 import com.jeang.glpojo.vo.BorrowRecordVO;
 
+import java.util.List;
+
 /**
  * 借用（预约、借出、归还）服务
  */
@@ -58,6 +60,11 @@ public interface BorrowService {
      * 管理端全量记录
      */
     PageResult pageAll(BorrowPageQueryDTO queryDTO);
+
+    /**
+     * 管理端全量记录列表（不分页，供 CSV 导出使用）
+     */
+    List<BorrowRecordVO> listAll(BorrowPageQueryDTO queryDTO);
 
     /**
      * 记录详情（仅借用双方或管理员可查看）

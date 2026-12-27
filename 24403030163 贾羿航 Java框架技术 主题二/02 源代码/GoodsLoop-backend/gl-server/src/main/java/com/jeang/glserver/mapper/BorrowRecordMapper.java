@@ -24,6 +24,11 @@ public interface BorrowRecordMapper extends BaseMapper<BorrowRecord> {
     Page<BorrowRecordVO> selectRecordPage(Page<BorrowRecordVO> page, @Param("query") BorrowPageQueryDTO query);
 
     /**
+     * 借用记录多条件查询不分页（供导出使用）
+     */
+    List<BorrowRecordVO> selectRecordList(@Param("query") BorrowPageQueryDTO query);
+
+    /**
      * 借用记录详情
      */
     BorrowRecordVO selectRecordDetail(@Param("id") Long id);

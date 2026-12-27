@@ -2,12 +2,13 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
-import { View } from '@element-plus/icons-vue'
+import { Download, View } from '@element-plus/icons-vue'
 import { lendBorrowApi, pageAllBorrowsApi, returnBorrowApi } from '@/api/borrow'
 import { handleAbnormalApi, pageAllAbnormalApi } from '@/api/abnormal'
 import type { AbnormalQuery, AbnormalRecord, BorrowQuery, BorrowRecord } from '@/types/borrow'
 import { abnormalTypeMeta, formatDateTime, handleStatusMeta } from '@/utils/format'
 import { confirmAction, promptAction } from '@/utils/dialog'
+import { downloadFile } from '@/utils/download'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -80,6 +81,17 @@ async function loadBorrows() {
 function searchBorrows() {
   borrowQuery.page = 1
   loadBorrows()
+}
+
+function exportBorrows() {
+  const params: Record<string, unknown> = {}
+  if (borrowQuery.status !== '') params.status = borrowQuery.status
+  if (borrowQuery.keyword) params.keyword = borrowQuery.keyword
+  if (dateRange.value?.length === 2) {
+    params.startDate = dateRange.value[0]
+    params.endDate = dateRange.value[1]
+  }
+  downloadFile('/admin/borrow/export', params)
 }
 
 function changeBorrowPage(page: number) {
@@ -231,6 +243,7 @@ onMounted(() => {
         <el-button @click="borrowQuery.keyword = ''; borrowQuery.status = ''; dateRange = []; searchBorrows()">
           重置
         </el-button>
+        <el-button :icon="Download" @click="exportBorrows">导出 CSV</el-button>
       </section>
 
       <el-table v-loading="borrowLoading" :data="borrows" row-key="id" class="table">

@@ -53,3 +53,18 @@ export function reportHandoverAbnormal(borrowId: number, form: { staffId: number
 export function pageHandoverHistory(page: number, pageSize: number) {
   return http.get<PageResult<HandoverRecord>>('/admin/handover/history', { page, pageSize })
 }
+
+export interface HandoverStaffStat {
+  staffId: number
+  name: string
+  station: string
+  status: number
+  lendCount: number
+  returnCount: number
+  abnormalCount: number
+  abnormalRate: number
+}
+
+export function listHandoverStaffStats() {
+  return http.get<HandoverStaffStat[]>('/admin/handover/stats')
+}

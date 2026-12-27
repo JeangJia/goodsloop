@@ -8,15 +8,16 @@ import { pageAllBorrowsApi } from '@/api/borrow'
 import {
   confirmHandover,
   listHandoverStaff,
+  listHandoverStaffStats,
   pageHandoverHistory,
   reportHandoverAbnormal,
   saveHandoverStaff,
 } from '@/api/handover'
-import type { HandoverRecord, HandoverStaff } from '@/api/handover'
+import type { HandoverRecord, HandoverStaff, HandoverStaffStat } from '@/api/handover'
 import type { BorrowRecord } from '@/types/borrow'
 import { formatDateTime } from '@/utils/format'
 
-type Tab = 'lend' | 'borrowed' | 'return' | 'history' | 'staff'
+type Tab = 'lend' | 'borrowed' | 'return' | 'history' | 'staff' | 'stats'
 type Action = 'LEND' | 'RETURN'
 const router = useRouter()
 const userStore = useUserStore()
@@ -29,6 +30,7 @@ const total = ref(0)
 const borrows = ref<BorrowRecord[]>([])
 const history = ref<HandoverRecord[]>([])
 const staff = ref<HandoverStaff[]>([])
+const staffStats = ref<HandoverStaffStat[]>([])
 const activeStaff = computed(() => staff.value.filter((person) => person.status === 1))
 
 const staffDialog = ref(false)
@@ -68,6 +70,10 @@ async function loadPage() {
       if (version !== loadVersion) return
       history.value = result.records
       total.value = result.total
+    } else if (currentTab === 'stats') {
+      staffStats.value = await listHandoverStaffStats()
+      if (version !== loadVersion) return
+      total.value = staffStats.value.length
     } else {
       await loadStaff()
       if (version !== loadVersion) return
@@ -197,6 +203,7 @@ onMounted(() => {
         <el-tab-pane label="待确认归还" name="return" />
         <el-tab-pane label="交接记录" name="history" />
         <el-tab-pane label="交接员档案" name="staff" />
+        <el-tab-pane label="绩效统计" name="stats" />
       </el-tabs>
 
       <template v-if="tab === 'lend' || tab === 'borrowed' || tab === 'return'">
@@ -239,6 +246,24 @@ onMounted(() => {
         </el-table>
       </template>
 
+      <template v-else-if="tab === 'stats'">
+        <el-alert class="notice" type="info" :closable="false" show-icon
+          title="统计每位交接员的借出/归还登记次数与异常登记次数，异常上报率 = 异常次数 ÷ 交接登记次数。" />
+        <el-table v-loading="loading" :data="staffStats" empty-text="暂无交接员统计">
+          <el-table-column prop="name" label="姓名" min-width="110" />
+          <el-table-column prop="station" label="服务站" min-width="150" />
+          <el-table-column label="档案状态" width="100">
+            <template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag></template>
+          </el-table-column>
+          <el-table-column prop="lendCount" label="登记借出" width="100" />
+          <el-table-column prop="returnCount" label="登记归还" width="100" />
+          <el-table-column prop="abnormalCount" label="登记异常" width="100" />
+          <el-table-column label="异常上报率" width="120">
+            <template #default="{ row }">{{ Math.round(row.abnormalRate * 100) }}%</template>
+          </el-table-column>
+        </el-table>
+      </template>
+
       <template v-else>
         <div class="staff-actions"><span>停用后保留历史交接记录。</span><el-button type="primary" @click="openStaff()">新增交接员</el-button></div>
         <el-table v-loading="loading" :data="staff" empty-text="暂无交接员，请先新增档案">
@@ -252,7 +277,7 @@ onMounted(() => {
       </template>
 
       <el-pagination
-        v-if="tab !== 'staff' && total > pageSize" class="pagination" layout="total, prev, pager, next"
+        v-if="tab !== 'staff' && tab !== 'stats' && total > pageSize" class="pagination" layout="total, prev, pager, next"
         :current-page="page" :page-size="pageSize" :total="total" @current-change="changePage"
       />
     </el-card>

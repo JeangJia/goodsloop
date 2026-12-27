@@ -14,6 +14,7 @@ public enum NotificationType {
     BORROW_RETURNED("BORROW_RETURNED", "确认归还"),
     ABNORMAL_REPORTED("ABNORMAL_REPORTED", "异常登记"),
     ABNORMAL_HANDLED("ABNORMAL_HANDLED", "异常处理"),
+    RETURN_REMIND("RETURN_REMIND", "归还提醒"),
     OVERDUE("OVERDUE", "逾期提醒"),
     SYSTEM("SYSTEM", "系统消息");
 

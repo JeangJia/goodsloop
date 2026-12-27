@@ -6,6 +6,7 @@ import com.jeang.glpojo.dto.HandoverDTO;
 import com.jeang.glpojo.dto.HandoverAbnormalDTO;
 import com.jeang.glpojo.dto.HandoverStaffDTO;
 import com.jeang.glpojo.entity.HandoverStaff;
+import com.jeang.glpojo.vo.HandoverStaffStatVO;
 import com.jeang.glserver.service.HandoverService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -62,5 +63,10 @@ public class AdminHandoverController {
     public Result<PageResult> history(@RequestParam(defaultValue = "1") Integer page,
                                        @RequestParam(defaultValue = "10") Integer pageSize) {
         return Result.success(service.history(page, pageSize));
+    }
+
+    @GetMapping("/stats")
+    public Result<List<HandoverStaffStatVO>> stats() {
+        return Result.success(service.stats());
     }
 }

@@ -18,6 +18,7 @@ import com.jeang.glpojo.entity.HandoverRecord;
 import com.jeang.glpojo.entity.HandoverStaff;
 import com.jeang.glpojo.entity.AbnormalRecord;
 import com.jeang.glpojo.vo.BorrowRecordVO;
+import com.jeang.glpojo.vo.HandoverStaffStatVO;
 import com.jeang.glserver.mapper.HandoverRecordMapper;
 import com.jeang.glserver.mapper.HandoverStaffMapper;
 import com.jeang.glserver.mapper.AbnormalRecordMapper;
@@ -115,6 +116,7 @@ public class HandoverService {
         String description = "交接员 " + staff.getName() + "（" + staff.getStation() + "）\n" + dto.getDescription().trim();
         AbnormalRecord abnormal = AbnormalRecord.builder()
                 .borrowId(borrowId).itemId(borrow.getItemId()).userId(BaseContext.getCurrentId())
+                .staffId(staff.getId())
                 .type(dto.getType()).description(description).handleStatus(HandleStatus.PENDING.getCode())
                 .createTime(now).updateTime(now).build();
         abnormalMapper.insert(abnormal);
@@ -139,5 +141,41 @@ public class HandoverService {
                 new Page<>(PageUtil.page(page), PageUtil.pageSize(pageSize)),
                 Wrappers.<HandoverRecord>lambdaQuery().orderByDesc(HandoverRecord::getId));
         return new PageResult(result.getTotal(), result.getRecords());
+    }
+
+    /**
+     * 交接员绩效统计：登记借出/归还次数、异常登记次数与异常上报率。
+     * 交接数据量较小，一次性加载后在内存中按交接员分组聚合。
+     */
+    public List<HandoverStaffStatVO> stats() {
+        List<HandoverStaff> staffs = listStaff();
+        List<HandoverRecord> records = recordMapper.selectList(null);
+        List<AbnormalRecord> abnormals = abnormalMapper.selectList(Wrappers.<AbnormalRecord>lambdaQuery()
+                .isNotNull(AbnormalRecord::getStaffId));
+
+        return staffs.stream().map(person -> {
+            long lend = records.stream()
+                    .filter(r -> person.getId().equals(r.getStaffId()) && "LEND".equals(r.getAction()))
+                    .count();
+            long ret = records.stream()
+                    .filter(r -> person.getId().equals(r.getStaffId()) && "RETURN".equals(r.getAction()))
+                    .count();
+            long abnormal = abnormals.stream()
+                    .filter(a -> person.getId().equals(a.getStaffId()))
+                    .count();
+            long handoverCount = lend + ret;
+            double rate = handoverCount == 0 ? 0D
+                    : Math.round((double) abnormal / handoverCount * 100) / 100D;
+            return HandoverStaffStatVO.builder()
+                    .staffId(person.getId())
+                    .name(person.getName())
+                    .station(person.getStation())
+                    .status(person.getStatus())
+                    .lendCount(lend)
+                    .returnCount(ret)
+                    .abnormalCount(abnormal)
+                    .abnormalRate(rate)
+                    .build();
+        }).toList();
     }
 }

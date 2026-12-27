@@ -38,6 +38,11 @@ public class AbnormalRecord implements Serializable {
     private Long responsibleUserId;
 
     /**
+     * 交接员ID，交接工作台登记异常时记录；普通异常登记为空
+     */
+    private Long staffId;
+
+    /**
      * 1-损坏，2-丢失，3-逾期，4-其他
      */
     private Integer type;

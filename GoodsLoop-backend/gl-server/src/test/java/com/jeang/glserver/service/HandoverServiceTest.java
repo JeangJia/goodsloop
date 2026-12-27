@@ -8,6 +8,7 @@ import com.jeang.glpojo.entity.AbnormalRecord;
 import com.jeang.glpojo.entity.HandoverRecord;
 import com.jeang.glpojo.entity.HandoverStaff;
 import com.jeang.glpojo.vo.BorrowRecordVO;
+import com.jeang.glpojo.vo.HandoverStaffStatVO;
 import com.jeang.glserver.mapper.HandoverRecordMapper;
 import com.jeang.glserver.mapper.HandoverStaffMapper;
 import com.jeang.glserver.mapper.AbnormalRecordMapper;
@@ -18,6 +19,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -133,5 +136,41 @@ class HandoverServiceTest {
         dto.setStaffId(7L);
         assertThrows(BaseException.class, () -> service.reportAbnormal(11L, dto));
         verifyNoInteractions(abnormalMapper, notificationService);
+    }
+
+    @Test
+    void abnormalityCarriesStaffIdForStats() {
+        BaseContext.setCurrentId(3L);
+        when(staffMapper.selectForUpdate(7L)).thenReturn(staff(1));
+        when(borrowService.detail(11L)).thenReturn(BorrowRecordVO.builder()
+                .itemId(5L).ownerId(8L).borrowerId(9L).status(1).build());
+        HandoverAbnormalDTO dto = new HandoverAbnormalDTO();
+        dto.setStaffId(7L);
+        dto.setType(2);
+        dto.setDescription("物品丢失");
+        service.reportAbnormal(11L, dto);
+        ArgumentCaptor<AbnormalRecord> capture = ArgumentCaptor.forClass(AbnormalRecord.class);
+        verify(abnormalMapper).insert(capture.capture());
+        assertEquals(7L, capture.getValue().getStaffId());
+    }
+
+    @Test
+    void aggregatesStaffPerformanceStats() {
+        when(staffMapper.selectList(any())).thenReturn(List.of(staff(1)));
+        when(recordMapper.selectList(any())).thenReturn(List.of(
+                HandoverRecord.builder().staffId(7L).action("LEND").build(),
+                HandoverRecord.builder().staffId(7L).action("RETURN").build(),
+                HandoverRecord.builder().staffId(8L).action("LEND").build()));
+        when(abnormalMapper.selectList(any())).thenReturn(List.of(
+                AbnormalRecord.builder().staffId(7L).build(),
+                AbnormalRecord.builder().staffId(9L).build()));
+
+        var stats = service.stats();
+        assertEquals(1, stats.size());
+        HandoverStaffStatVO stat = stats.get(0);
+        assertEquals(1L, stat.getLendCount());
+        assertEquals(1L, stat.getReturnCount());
+        assertEquals(1L, stat.getAbnormalCount());
+        assertEquals(0.5D, stat.getAbnormalRate());
     }
 }

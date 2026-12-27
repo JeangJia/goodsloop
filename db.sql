@@ -160,6 +160,7 @@ CREATE TABLE `abnormal_record` (
     `item_id`       BIGINT        NOT NULL COMMENT '物品ID',
     `user_id`       BIGINT        NOT NULL COMMENT '上报人ID',
     `responsible_user_id` BIGINT   DEFAULT NULL COMMENT '责任方用户ID，管理员处理时判定',
+    `staff_id`      BIGINT        DEFAULT NULL COMMENT '交接员ID，交接工作台登记异常时记录',
     `type`          TINYINT       NOT NULL COMMENT '异常类型：1-损坏，2-丢失，3-逾期，4-其他',
     `description`   VARCHAR(1000) NOT NULL COMMENT '异常描述',
     `images`        VARCHAR(1000) DEFAULT NULL COMMENT '异常图片，多个以逗号分隔',
@@ -172,6 +173,7 @@ CREATE TABLE `abnormal_record` (
     KEY `idx_item` (`item_id`),
     KEY `idx_handle_status` (`handle_status`),
     KEY `idx_responsible` (`responsible_user_id`),
+    KEY `idx_abnormal_staff` (`staff_id`),
     CONSTRAINT `fk_abnormal_borrow` FOREIGN KEY (`borrow_id`) REFERENCES `borrow_record` (`id`),
     CONSTRAINT `fk_abnormal_item` FOREIGN KEY (`item_id`) REFERENCES `share_item` (`id`),
     CONSTRAINT `fk_abnormal_user` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`)
